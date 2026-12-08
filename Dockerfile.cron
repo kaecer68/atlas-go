@@ -41,6 +41,16 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -X github.com/kaecer68/atlas-go/internal/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     -o cron-quote-backfill ./cmd/cron-quote-backfill
 
+# Range-form quote backfill (range API + skip-complete + -reserve).
+# Replaces the per-(symbol, day) cron path: 1 call/symbol instead of
+# symbols×days, and it never spends the account's daily allowance on symbols
+# whose window is already complete.
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
+    -ldflags="-w -s -X github.com/kaecer68/atlas-go/internal/buildinfo.Version=dev \
+    -X github.com/kaecer68/atlas-go/internal/buildinfo.Commit=${GIT_COMMIT:-unknown} \
+    -X github.com/kaecer68/atlas-go/internal/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -o backfill-quotes-range ./cmd/backfill-quotes-range
+
 # C07 sector prediction observation window (PR #1201)
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -ldflags="-w -s -X github.com/kaecer68/atlas-go/internal/buildinfo.Version=dev \
@@ -72,6 +82,7 @@ COPY --from=builder /build/daily-replay-sync /app/
 COPY --from=builder /build/macro-ingest /app/
 COPY --from=builder /build/geo-ingest /app/
 COPY --from=builder /build/cron-quote-backfill /app/
+COPY --from=builder /build/backfill-quotes-range /app/
 
 # C07 sector prediction observation window binaries (PR #1201)
 COPY --from=builder /build/c07-obs-collector /app/

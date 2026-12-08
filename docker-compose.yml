@@ -559,7 +559,14 @@ services:
       - ${HOME}/.config/atlas-go/.env
     environment:
       - CRON_SCHEDULE=0 3 * * *
-      - CRON_COMMAND=/app/cron-quote-backfill
+      # Range-form backfill (2026-12-09). The old /app/cron-quote-backfill
+      # path made one upstream call per (symbol, day) and always wrote the
+      # JSONL store, while production reads PostgreSQL — i.e. it spent the
+      # Free plan's entire daily allowance (600/day) on data nobody read.
+      # The range CLI needs one call per symbol, skips symbols whose window is
+      # already complete in the store (so a quiet day costs ~0 calls), and
+      # stops before the daily reserve is reached.
+      - CRON_COMMAND=/app/backfill-quotes-range -start 2026-09-01 -backend postgres -workdir /app -reserve 250
       - CRON_TASK_NAME=cron_quote_backfill
       - ATLAS_LIVENESS_URL=http://atlas-go:18080/api/internal/task-liveness
     volumes:
