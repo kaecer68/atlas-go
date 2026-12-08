@@ -131,6 +131,20 @@ func exportChannelHealthMetrics(workDir string, collector *monitoring.MetricsCol
 		if rec.Provenance == apigateway.ProvenanceDerived {
 			continue
 		}
+		// A deliberately disabled channel has no freshness semantics: an
+		// inactive/retired channel will never fetch again, so "overdue" is not
+		// a fault. Without this, ChannelDataStale fires forever (production
+		// evidence 2026-12-08: tej has been status=inactive since #1758 —
+		// "暫不開通" — yet paged every 4h).
+		//
+		// Emit 0 rather than skipping: the gauge is last-write-wins and series
+		// are never cleared, so a skipped write would freeze the previous
+		// overage>0 sample and keep the alert firing (the exact failure fixed
+		// on 2026-09-05, see the comment below).
+		if status == apigateway.StatusInactive || status == apigateway.StatusRetired {
+			collector.RecordGauge(MetricChannelStalenessOverageSeconds, 0, map[string]string{"channel": channelID})
+			continue
+		}
 		if rec.LatencyMs > 0 {
 			collector.RecordGauge(MetricChannelFetchLatencySeconds, float64(rec.LatencyMs)/1000.0, map[string]string{"channel": channelID})
 		}
