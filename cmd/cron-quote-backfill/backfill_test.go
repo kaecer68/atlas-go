@@ -45,20 +45,33 @@ func newTestFinMindClient(t *testing.T, srv *httptest.Server) *marketdata.FinMin
 func TestBackfillSymbol_Success(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"msg":    "success",
-			"status": 200,
-			"data": []map[string]any{
-				{
-					"date":           r.URL.Query().Get("start_date"),
+		// One row per calendar day in the requested window (the upstream's
+		// range answer). 2026-07-01..03 are Wed/Thu/Fri — all trading days.
+		start := r.URL.Query().Get("start_date")
+		end := r.URL.Query().Get("end_date")
+		var rows []map[string]any
+		s, errS := time.Parse("2006-01-02", start)
+		e, errE := time.Parse("2006-01-02", end)
+		if errS == nil && errE == nil {
+			for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
+				rows = append(rows, map[string]any{
+					"date":           d.Format("2006-01-02"),
 					"stock_id":       r.URL.Query().Get("data_id"),
 					"close":          1000.0,
 					"open":           1000.0,
 					"max":            1010.0,
 					"min":            990.0,
 					"Trading_Volume": 1000000.0,
-				},
-			},
+				})
+			}
+		}
+		if rows == nil {
+			rows = []map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"msg":    "success",
+			"status": 200,
+			"data":   rows,
 		})
 	}))
 	defer srv.Close()
@@ -132,8 +145,10 @@ func TestBackfillSymbol_HTTPError(t *testing.T) {
 	}
 }
 
-// countingHandler counts FinMind quote requests so tests can assert that
-// non-trading days are skipped without any API call.
+// countingHandler counts FinMind quote requests and answers a RANGE query
+// with one row per calendar day in the requested window — that is what the
+// upstream returns for TaiwanStockPrice, and it is what lets the caller
+// filter non-trading days AFTER the call.
 type countingHandler struct {
 	hits atomic.Int32
 }
@@ -142,20 +157,31 @@ func (h *countingHandler) serve() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h.hits.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"msg":    "success",
-			"status": 200,
-			"data": []map[string]any{
-				{
-					"date":           r.URL.Query().Get("start_date"),
+		start := r.URL.Query().Get("start_date")
+		end := r.URL.Query().Get("end_date")
+		var rows []map[string]any
+		s, errS := time.Parse("2006-01-02", start)
+		e, errE := time.Parse("2006-01-02", end)
+		if errS == nil && errE == nil {
+			for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
+				rows = append(rows, map[string]any{
+					"date":           d.Format("2006-01-02"),
 					"stock_id":       r.URL.Query().Get("data_id"),
 					"close":          1000.0,
 					"open":           1000.0,
 					"max":            1010.0,
 					"min":            990.0,
 					"Trading_Volume": 1000000.0,
-				},
-			},
+				})
+			}
+		}
+		if rows == nil {
+			rows = []map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"msg":    "success",
+			"status": 200,
+			"data":   rows,
 		})
 	}
 }
@@ -179,8 +205,10 @@ func TestBackfillSymbol_SkipsWeekends(t *testing.T) {
 	if n != 2 {
 		t.Errorf("expected 2 bars (Fri+Mon), got %d", n)
 	}
-	if got := h.hits.Load(); got != 2 {
-		t.Errorf("expected 2 FinMind fetches (weekend skipped), got %d", got)
+	// ONE range call covers the whole window (2026-12-08 change): the old
+	// per-day path spent one call per trading day.
+	if got := h.hits.Load(); got != 1 {
+		t.Errorf("expected 1 FinMind fetch (one range call), got %d", got)
 	}
 
 	loaded, err := store.LoadQuotes("2330", start, end)
@@ -217,7 +245,10 @@ func TestBackfillSymbol_SkipsTaiwanHoliday(t *testing.T) {
 	if n != 0 {
 		t.Errorf("expected 0 bars on Taiwan holiday, got %d", n)
 	}
-	if got := h.hits.Load(); got != 0 {
-		t.Errorf("expected 0 FinMind fetches on holiday, got %d", got)
+	// The holiday is filtered out of the range result; the range call itself
+	// still happens (one call, not zero) — filtering before the call would
+	// mean a per-day loop again.
+	if got := h.hits.Load(); got != 1 {
+		t.Errorf("expected 1 FinMind fetch (one range call), got %d", got)
 	}
 }

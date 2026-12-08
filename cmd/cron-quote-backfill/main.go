@@ -75,11 +75,14 @@ func main() {
 
 	conc := min(max(*concurrency, 1), 60)
 
-	days := int(end.Sub(start).Hours()/24) + 1
-	calls := len(syms) * days
+	// One range call per symbol (see backfillSymbol): the old per-day path
+	// needed symbols×days calls and ran at ~600/hr — the whole free-tier
+	// hourly allowance (official FinMind llms.txt: 600 req/hour with a
+	// registered token). The range path needs one call per symbol.
+	calls := len(syms)
 	estHours := float64(calls) * 6.0 / 3600.0
-	fmt.Fprintf(os.Stderr, "Estimated runtime: %d symbols × %d days = %d FinMind calls × ~6s/call = ~%.1f hours (FinMind free tier 600/hr; -concurrency=%d helps only within burst window)\n",
-		len(syms), days, calls, estHours, conc)
+	fmt.Fprintf(os.Stderr, "Estimated runtime: %d symbols × 1 range call = %d FinMind calls × ~6s/call = ~%.1f hours (FinMind free tier 600/hr; the range query replaces the old symbols×days per-day path)\n",
+		len(syms), calls, estHours)
 
 	fmt.Printf("cron-quote-backfill: %d symbols, %s → %s (dry=%v, concurrency=%d)\n",
 		len(syms), start.Format("2006-01-02"), end.Format("2006-01-02"), *dryRun, conc)
@@ -109,34 +112,48 @@ func main() {
 }
 
 func backfillSymbol(ctx context.Context, c *marketdata.FinMindClient, s ledger.QuoteStore, sym string, start, end time.Time, dry bool) (int, error) {
-	var bars []domain.DailyBar
-	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
-		// Skip weekends and Taiwan public holidays: FinMind returns the last
-		// trading day's quote for a closed-market date, which backfills a
-		// "copy of the previous trading day" row and poisons ForwardReturn
-		// duplicate detection downstream (2026-08-23 replay bug). No fetch,
-		// no write. Same guard as cmd/daily-replay-sync runGapBackfill.
-		if !marketdata.IsTaiwanTradingDay(d) {
+	// ONE range call per symbol (TaiwanStockPrice?dataset=...&start_date&end_date)
+	// instead of one call per (symbol, day).
+	//
+	// Why this matters (2026-12-08 production evidence): the per-day path
+	// needed 1,070 symbols × ~22 trading days ≈ 23,500 upstream calls per
+	// run, and at ~6s/call that is ~600 calls/hour — i.e. the ENTIRE free-tier
+	// hourly allowance (official FinMind llms.txt: 600 requests/hour with a
+	// registered token) spent by the backfill alone. The account's hourly
+	// window was therefore blown every run, and FinMind answered every
+	// dataset with 400 "Your level is register. Please update your user
+	// level." — which the client then treated as an outage and opened the
+	// breaker on (finmind / tdcc / us_cpi channels died for the rest of the
+	// window).
+	//
+	// The range call is the same dataset, one request per symbol:
+	// 1,070 calls ≈ 1.8 hours at 600/hr — and, more importantly, it leaves
+	// the account's hourly budget mostly free for the live channels.
+	// cmd/backfill-quotes-range already used this path for the same reason.
+	bars, err := c.GetStockPriceRange(ctx, sym, start.Format("2006-01-02"), end.Format("2006-01-02"))
+	if err != nil {
+		return 0, fmt.Errorf("%s %s..%s: %w", sym, start.Format("2006-01-02"), end.Format("2006-01-02"), err)
+	}
+	out := make([]domain.DailyBar, 0, len(bars))
+	for _, b := range bars {
+		// Keep the trading-day guard: a non-trading date would be a copy of
+		// the previous trading day and poisons ForwardReturn duplicate
+		// detection downstream (2026-08-23 replay bug).
+		if !marketdata.IsTaiwanTradingDay(b.Date) {
 			continue
 		}
-		q, err := c.GetStockPrice(ctx, sym, d.Format("2006-01-02"))
-		if err != nil {
-			return len(bars), fmt.Errorf("%s @ %s: %w", sym, d.Format("2006-01-02"), err)
-		}
-		if q.Symbol == "" {
+		if b.Symbol == "" {
 			continue
 		}
-		bars = append(bars, domain.DailyBar{
-			Symbol: sym, Date: d, Close: q.Last, Volume: q.Volume,
-		})
+		out = append(out, b)
 	}
-	if dry || len(bars) == 0 {
-		return len(bars), nil
+	if dry || len(out) == 0 {
+		return len(out), nil
 	}
-	if err := s.RecordQuotes(bars); err != nil {
+	if err := s.RecordQuotes(out); err != nil {
 		return 0, err
 	}
-	return len(bars), nil
+	return len(out), nil
 }
 
 func splitSymbols(raw string) []string {

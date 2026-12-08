@@ -900,6 +900,7 @@
   "hit_rate_weight",
   "hits",
   "holders",
+  "hours",
   "http_attempts",
   "http_timeout_sec",
   "hypotheses",

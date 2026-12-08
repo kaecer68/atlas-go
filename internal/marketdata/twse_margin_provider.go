@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -39,6 +40,20 @@ type TWSEMarginBalanceProvider struct {
 	// gateway fan-out and the ingest loop).
 	ratioFillMu      sync.Mutex
 	lastRatioFillDay string
+
+	// ratioLevelRestrictedUntil is the unix timestamp until which the ratio
+	// fill must NOT call FinMind again.
+	//
+	// Why: TaiwanTotalExchangeMarginMaintenance is a SPONSOR-tier dataset
+	// (official FinMind pricing: Sponsor adds "per-stock margin maintenance
+	// ratio"; the Free plan ships 46 datasets). With a Free account the
+	// upstream answers 400 "Your level is register. Please update your user
+	// level." — every single time. Production evidence 2026-12-08: the
+	// provider polled it every 5 minutes (12 doomed calls/hour) forever,
+	// because the verdict is indistinguishable from a throttling one at the
+	// message level. A cooldown turns "retry a permanent refusal every 5
+	// minutes" into "notice it once every 6 hours".
+	ratioLevelRestrictedUntil atomic.Int64
 }
 
 // NewTWSEMarginBalanceProvider creates a new TWSE margin balance provider.
@@ -240,6 +255,14 @@ func (t *TWSEMarginBalanceProvider) fillMaintenanceRatio(ctx context.Context, tr
 	if filled {
 		return
 	}
+	// Plan-restricted cooldown: a Free account can never read this Sponsor
+	// dataset, so do not spend a call on it every 5 minutes (see
+	// ratioLevelRestrictedUntil).
+	if until := t.ratioLevelRestrictedUntil.Load(); until > time.Now().Unix() {
+		logging.Debug("twse_margin_provider", "maintenance_ratio_source_cooldown",
+			logging.FInt("until_unix", int(until)))
+		return
+	}
 
 	rowDate, ratio, err := t.finmind.GetMarginMaintenanceLatest(ctx, day)
 	if err != nil {
@@ -254,6 +277,18 @@ func (t *TWSEMarginBalanceProvider) fillMaintenanceRatio(ctx context.Context, tr
 			// Budget/throttling conditions (P1-7): not outages, self-heal.
 			logging.Debug("twse_margin_provider", "maintenance_ratio_source_waiting",
 				logging.Err(err), logging.FStr("end_date", day))
+			if errors.Is(err, ErrLevelRestricted) {
+				// The plan cannot serve this dataset (Sponsor-only series on a
+				// Free account). Stop calling for 6 hours instead of every 5
+				// minutes — each attempt is a guaranteed 400 that also burns
+				// the account's hourly budget.
+				until := time.Now().Add(6 * time.Hour).Unix()
+				t.ratioLevelRestrictedUntil.Store(until)
+				logging.Warn("twse_margin_provider", "maintenance_ratio_source_plan_restricted",
+					logging.Err(err),
+					logging.FStr("dataset", "TaiwanTotalExchangeMarginMaintenance"),
+					logging.FInt("cooldown_until_unix", int(until)))
+			}
 		default:
 			logging.Warn("twse_margin_provider", "maintenance_ratio_source_failed",
 				logging.Err(err), logging.FStr("end_date", day))
