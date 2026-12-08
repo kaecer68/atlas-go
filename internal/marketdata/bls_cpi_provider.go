@@ -25,6 +25,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kaecer68/atlas-go/internal/logging"
 )
 
 const (
@@ -130,21 +132,41 @@ func (p *BLSCPIProvider) FetchSnapshot(ctx context.Context) (MacroDataSnapshot, 
 		return MacroDataSnapshot{}, fmt.Errorf("us_cpi: no monthly observations parsed")
 	}
 
-	latest := obs[0]
-	yoy, ok := findYearOverYear(obs, latest)
+	// BLS can omit a month entirely (production evidence 2026-12-08: the
+	// 2025-10 record is "-", so 2026-10 has no same-month prior-year level).
+	// Failing the whole channel then leaves inflation_cool/inflation_moderate
+	// blind for as long as the gap exists — the channel sat in error from
+	// 2026-11-22 onward for exactly this reason. Fall back to the newest month
+	// that IS comparable, and say in the log which month the YoY refers to
+	// (never silently publish a figure without its reference month).
+	ref, yoy, ok := latestComparableMonth(obs)
 	if !ok {
+		latest := obs[0]
 		return MacroDataSnapshot{}, fmt.Errorf("us_cpi: no same-month observation for YoY (%d-%02d)", latest.year, latest.month)
 	}
+	if ref != 0 {
+		latest := obs[0]
+		logging.Warn("marketdata", "us_cpi_yoy_reference_month_lagged",
+			"latest_year", latest.year,
+			"latest_month", latest.month,
+			"reference_year", obs[ref].year,
+			"reference_month", obs[ref].month,
+			"reason", "newest month has no same-month prior-year observation upstream",
+		)
+	}
 
+	// MoM stays relative to the SAME reference month, so YoY and MoM in one
+	// snapshot always describe the same month (mixing 2026-09 YoY with an
+	// 2026-10 MoM would be unreadable).
 	var mom float64
-	if len(obs) > 1 {
-		mom = blsPctChange(obs[1].value, latest.value)
+	if ref+1 < len(obs) {
+		mom = blsPctChange(obs[ref+1].value, obs[ref].value)
 	}
 
 	return MacroDataSnapshot{
 		CPIYoY: MacroDataPoint{
 			Symbol:    p.seriesID,
-			Value:     blsPctChange(yoy, latest.value),
+			Value:     blsPctChange(yoy, obs[ref].value),
 			ChangePct: mom,
 			Timestamp: now.Unix(),
 		},
@@ -195,6 +217,21 @@ func sortByRecency(obs []blsCPIObservation) {
 			obs[j], obs[j-1] = obs[j-1], obs[j]
 		}
 	}
+}
+
+// latestComparableMonth returns the index of the newest observation that has a
+// same-month prior-year level, together with that level.
+//
+// obs is sorted newest-first, so the first hit is the newest comparable month.
+// Returning the index (not just the value) is what keeps MoM anchored to the
+// same month as YoY when the newest month is unusable.
+func latestComparableMonth(obs []blsCPIObservation) (int, float64, bool) {
+	for i, o := range obs {
+		if yoy, ok := findYearOverYear(obs, o); ok {
+			return i, yoy, true
+		}
+	}
+	return 0, 0, false
 }
 
 // findYearOverYear returns the level for the same month one year earlier.
