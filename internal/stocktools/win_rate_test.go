@@ -497,12 +497,21 @@ func TestHandleConditionWinRate_NoProvider(t *testing.T) {
 func TestHandleConditionWinRate_RegimeFilter(t *testing.T) {
 	db := openWinRateTestDB(t)
 	ctx := context.Background()
+	// Trigger dates are relative to the run date, like winRateFixtureDates():
+	// the aggregate only counts outcomes inside the request window (default
+	// 120d), so hard-coded dates aged out of it on 2026-12-08 (the same class
+	// of bug the fixture helper documents).
+	now := time.Now()
+	d1 := now.AddDate(0, 0, -60).Format("2006-01-02")
+	d2 := now.AddDate(0, 0, -59).Format("2006-01-02")
+	d3 := now.AddDate(0, 0, -30).Format("2006-01-02")
+	d4 := now.AddDate(0, 0, -29).Format("2006-01-02")
 	// 4 outcomes for the same source: 2 RISK_ON (wins), 2 RISK_OFF (losses).
 	if err := stockpicker.RecordOutcomes(ctx, db, []stockpicker.SignalOutcome{
-		{Symbol: "2330", TriggerDate: "2026-07-01", Source: "stockpicker-momentum-20d-positive", ForwardReturn: 0.05, CostRate: 0.00585, Regime: "RISK_ON"},
-		{Symbol: "2454", TriggerDate: "2026-07-02", Source: "stockpicker-momentum-20d-positive", ForwardReturn: 0.05, CostRate: 0.00585, Regime: "RISK_ON"},
-		{Symbol: "2330", TriggerDate: "2026-08-03", Source: "stockpicker-momentum-20d-positive", ForwardReturn: -0.05, CostRate: 0.00585, Regime: "RISK_OFF"},
-		{Symbol: "2454", TriggerDate: "2026-08-04", Source: "stockpicker-momentum-20d-positive", ForwardReturn: -0.05, CostRate: 0.00585, Regime: "RISK_OFF"},
+		{Symbol: "2330", TriggerDate: d1, Source: "stockpicker-momentum-20d-positive", ForwardReturn: 0.05, CostRate: 0.00585, Regime: "RISK_ON"},
+		{Symbol: "2454", TriggerDate: d2, Source: "stockpicker-momentum-20d-positive", ForwardReturn: 0.05, CostRate: 0.00585, Regime: "RISK_ON"},
+		{Symbol: "2330", TriggerDate: d3, Source: "stockpicker-momentum-20d-positive", ForwardReturn: -0.05, CostRate: 0.00585, Regime: "RISK_OFF"},
+		{Symbol: "2454", TriggerDate: d4, Source: "stockpicker-momentum-20d-positive", ForwardReturn: -0.05, CostRate: 0.00585, Regime: "RISK_OFF"},
 	}); err != nil {
 		t.Fatal(err)
 	}
