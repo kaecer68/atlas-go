@@ -254,8 +254,16 @@ func TestSemiconductorCyclePeakEventCannotReachAnySector(t *testing.T) {
 	if !stamped {
 		t.Fatal("SOX event missing from DetectEvents output")
 	}
-	if chains := ne.MatchChains(events); len(chains) != 0 {
-		t.Errorf("expected no causal chain, got %d", len(chains))
+	// Scope the assertion to THIS theme: the engine may legitimately raise other
+	// events in the same batch (e.g. "year_end_window_dressing" fires in
+	// December), and those may own causal templates. The property under test is
+	// "the semiconductor theme has no template ⇒ no chain for it", not "no
+	// event anywhere in this batch has a chain" — the blanket form failed from
+	// 2026-12-08 onward for a reason unrelated to this theme.
+	for _, c := range ne.MatchChains(events) {
+		if c.TriggerTheme == "semiconductor_cycle_peak" {
+			t.Errorf("dead theme must not produce a causal chain, got %s", c.TemplateID)
+		}
 	}
 	for _, sid := range []string{"semiconductor", "electronics"} {
 		if bias := ne.SectorBias(sid, events); bias != 0 {
