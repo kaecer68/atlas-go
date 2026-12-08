@@ -153,8 +153,11 @@ var ErrQuotaStateCorrupt = errors.New("daily quota state corrupt")
 
 // ErrHourlyQuotaExhausted reports that the shared per-HOUR ceiling is spent.
 // It is a different condition from ErrQuotaExhausted (the daily ceiling): the
-// remedy is to wait for the next hour, not for the next quota day.
-var ErrHourlyQuotaExhausted = errors.New("hourly quota exhausted")
+// remedy is to wait for the next hour, not for the next quota day. It wraps
+// ErrQuotaExhausted so every existing consumer (cache fallback, warn mapping,
+// the quota-kind metric) keeps treating it as "no fresh data", while
+// errors.Is(err, ErrHourlyQuotaExhausted) identifies it precisely.
+var ErrHourlyQuotaExhausted = fmt.Errorf("finmind: hourly quota exhausted: %w", ErrQuotaExhausted)
 
 // QuotaState is the persisted state format.
 type QuotaState struct {

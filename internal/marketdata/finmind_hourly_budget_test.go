@@ -72,8 +72,11 @@ func TestSharedHourlyQuotaBudgetIsAccountLevel(t *testing.T) {
 	b := NewDailyQuotaTracker("finmind-hourly-test", filepath.Join(dir, "state"), 1000)
 	b.SetHourlyLimit(3)
 
-	if !a.AllowCall() || !a.AllowCall() {
-		t.Fatal("first two calls must be allowed")
+	if !a.AllowCall() {
+		t.Fatal("first call must be allowed")
+	}
+	if !a.AllowCall() {
+		t.Fatal("second call must be allowed")
 	}
 	// A DIFFERENT tracker (i.e. another process) sees the shared budget.
 	if !b.AllowCall() {

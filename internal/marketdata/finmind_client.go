@@ -342,6 +342,18 @@ func GetSharedFinMindClient(apiKey string, stateDir ...string) *FinMindClient {
 	}
 	sharedFinMindClientOnce.Do(func() {
 		sharedFinMindClient = newFinMindClientInternal(apiKey, dir)
+		// The account-level hourly ceiling (600/hr with a registered token,
+		// 300/hr anonymous — official FinMind llms.txt) is enforced through
+		// the SHARED state file, so it counts every process on the host
+		// instead of one bucket per container.
+		//
+		// It is attached HERE, on the shared/production constructor, and not
+		// on every client: the hourly budget is an ACCOUNT budget, so it
+		// belongs to the one client that production uses. Standalone
+		// clients (NewFinMindClient*) are the test-facing constructors, and
+		// a shared default state dir would otherwise make a test run trip
+		// the account ceiling.
+		sharedFinMindClient.quotaTracker.SetHourlyLimit(finmindHourlyBudget(apiKey))
 	})
 	return sharedFinMindClient
 }
@@ -403,11 +415,6 @@ func NewFinMindClientWithStateDir(apiKey, stateDir string) *FinMindClient {
 // DailyQuotaTracker so all call sites share one daily counter.
 func newFinMindClientInternal(apiKey, stateDir string) *FinMindClient {
 	tracker := NewDailyQuotaTracker("finmind", stateDir, finmindDailyLimitResolved())
-	// The account-level hourly ceiling (600/hr with a registered token,
-	// 300/hr anonymous — official FinMind llms.txt) is enforced through the
-	// SHARED state file, so it counts every process on the host instead of
-	// one bucket per container.
-	tracker.SetHourlyLimit(finmindHourlyBudget(apiKey))
 	// Register the tracker with the global QuotaRegistry so the dashboard's
 	// channel-health page and the future /api/dashboard/quota endpoint see
 	// FinMind alongside Fugle in one Snapshot() — addressing kaecer's
@@ -500,7 +507,7 @@ func (c *FinMindClient) quotaGateError() error {
 	// a DIFFERENT wait than the daily one: the next hour re-opens the budget,
 	// the next day does not matter. Keep both sentinels in the chain so
 	// callers can tell "wait for the hour" from "wait for the day".
-	if hourly := c.quotaTracker.HourlyRemaining(); hourly <= 0 {
+	if c.quotaTracker.HourlyLimit() > 0 && c.quotaTracker.HourlyRemaining() <= 0 {
 		return fmt.Errorf("finmind: %w (hourly-limit=%d, used=%d, remaining=0; the upstream account window re-opens on the hour)",
 			ErrHourlyQuotaExhausted, c.quotaTracker.HourlyLimit(), used)
 	}
