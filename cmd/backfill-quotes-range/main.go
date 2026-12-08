@@ -138,11 +138,27 @@ type cliConfig struct {
 	pgDSN           string
 	force           bool
 	dryRun          bool
+	// reserve 是留給線上通道的每日呼叫餘裕（見 quotaProber）。
+	reserve int
 }
 
 // stockPriceRangeFetcher 是 CLI 對 provider 的最小需求（測試可注入 fake）。
 type stockPriceRangeFetcher interface {
 	GetStockPriceRange(ctx context.Context, symbol, startDate, endDate string) ([]domain.DailyBar, error)
+}
+
+// quotaProber is implemented by the FinMind fetcher. It lets the loop stop
+// BEFORE the account's daily allowance is gone, leaving a reserve for the
+// live channels.
+//
+// Why (2026-12-08/09 production evidence): the Free plan allows 600
+// requests per DAY (/v2/user_info: api_request_limit_day=600), shared by
+// the app's own probes (~250-350/day) and any backfill. Without a reserve a
+// backfill spends the whole day's budget and the live channels stop right
+// after it — which is exactly what happened: the backfill ran to the wall at
+// 654 calls and the upstream answered 402 for everything.
+type quotaProber interface {
+	QuotaRemaining() int
 }
 
 // runStats 是單次回補的摘要（同時作為本次回補的稽核紀錄）。
@@ -180,6 +196,7 @@ func run(args []string, out io.Writer) error {
 		stateDir   = fs.String("state-dir", "", "FinMind 每日配額狀態目錄（預設：<workdir>/data/state；不放在 cwd，避免 runtime state 汙染呼叫者的工作目錄）")
 		force      = fs.Bool("force", false, "重抓整個窗口並覆寫既有列（預設只補缺少的交易日，既有列不動）")
 		dryRun     = fs.Bool("dry-run", false, "只抓取與統計，不寫入")
+		reserve    = fs.Int("reserve", 250, "保留給線上通道的每日呼叫餘裕；剩餘低於此值就停止（明天續傳）")
 	)
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -238,7 +255,7 @@ func run(args []string, out io.Writer) error {
 	cfg := cliConfig{
 		start: start, end: end, symbols: symbols,
 		backend: *backend, resolvedBackend: resolved, workDir: *workDir, pgDSN: *pgDSN,
-		source: resolvedSource, force: *force, dryRun: *dryRun,
+		source: resolvedSource, force: *force, dryRun: *dryRun, reserve: *reserve,
 	}
 	fetcher, err := buildRangeFetcher(resolvedSource, appCfg, stateDirFor(*workDir, *stateDir))
 	if err != nil {
@@ -520,6 +537,11 @@ func runWith(ctx context.Context, cfg cliConfig, fetcher stockPriceRangeFetcher,
 			continue
 		}
 
+		if p, ok := fetcher.(quotaProber); ok && p.QuotaRemaining() <= cfg.reserve {
+			printSummary(out, cfg, stats, window, backend)
+			return fmt.Errorf("stopping at %d/%d symbols: daily budget reserve reached (remaining<=%d); resume tomorrow",
+				i, len(cfg.symbols), cfg.reserve)
+		}
 		stats.requests++
 		bars, err := fetcher.GetStockPriceRange(ctx, symbol, plan.fetchStart, plan.fetchEnd)
 		if err != nil {

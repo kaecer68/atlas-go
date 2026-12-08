@@ -77,13 +77,20 @@ func TestQuoteBackfillQuotaFloor_IsMeaningfulAndBounded(t *testing.T) {
 
 	// 2026-09-23 實證：實測 live 消費者需求約 900–2,700 次/日，且它們在配額日
 	// 後半段才執行 —— 200 的水位讓最後 200 次在 15:27Z 前就被用完。
-	if backfillQuotaStopRemaining < 1000 {
-		t.Fatalf("quota floor %d is too small to protect late-running live consumers (2026-09-23: 200 was exhausted by 15:27Z)",
-			backfillQuotaStopRemaining)
+	// 兩個界都要跟著「ceiling 的級距」走，不能寫死絕對值：舊版寫 1000/25% 是
+	// 12,000（Sponsor 時代）的量級；2026-12-09 起 ceiling 是 540（Free 600/日），
+	// 絕對值邊界會互相矛盾（1000 > 540/4）。
+	//
+	// 下限 30%：live 消費者在配額日後半段才跑，實測 Free 層級需求 250–350/日
+	// ⇒ 保留水位必須撐得住那一段（約 540 的 46%）。
+	minFloor := finmindDailyLimit * 3 / 10
+	if backfillQuotaStopRemaining < minFloor {
+		t.Fatalf("quota floor %d < 30%% of the daily ceiling (%d): late-running live consumers would be starved",
+			backfillQuotaStopRemaining, minFloor)
 	}
-	// 不可過度保留：bulk backfill 仍需大部分配額才能推進（需求 ~44,000）。
-	if maxReserve := finmindDailyLimit / 4; backfillQuotaStopRemaining > maxReserve {
-		t.Fatalf("quota floor %d exceeds 25%% of the daily ceiling (%d): the backfill would stall",
+	// 上限 60%：bulk backfill 仍要能推進。
+	if maxReserve := finmindDailyLimit * 6 / 10; backfillQuotaStopRemaining > maxReserve {
+		t.Fatalf("quota floor %d exceeds 60%% of the daily ceiling (%d): the backfill would stall",
 			backfillQuotaStopRemaining, maxReserve)
 	}
 }
