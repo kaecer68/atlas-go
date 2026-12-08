@@ -3314,6 +3314,7 @@ export interface QuotaState {
   upstream_at?: string;
   quota_unknown?: boolean;
   quota_unknown_reason?: string;
+  hours?: Record<string, number>;
 }
 
 export interface Quote {

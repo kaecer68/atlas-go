@@ -16,8 +16,11 @@ func TestNewFinMindRateLimiter_DefaultFreeTier(t *testing.T) {
 	if got := l.Limit(); got < want*0.99 || got > want*1.01 {
 		t.Errorf("limit = %v, want ~%v", got, want)
 	}
-	if l.Burst() != 60 {
-		t.Errorf("burst = %d, want 60", l.Burst())
+	// Burst is capped at 30 (2026-12-08): a large burst lets every container
+	// fire its whole bucket at once after a restart, which is the shape the
+	// upstream answers with 400 "Your level is register".
+	if l.Burst() != 30 {
+		t.Errorf("burst = %d, want 30 (small burst; the account-level ceiling lives in the shared quota tracker)", l.Burst())
 	}
 }
 
@@ -31,8 +34,8 @@ func TestNewFinMindRateLimiter_SponsorOverride(t *testing.T) {
 	if got := l.Limit(); got < want*0.99 || got > want*1.01 {
 		t.Errorf("limit = %v, want ~%v", got, want)
 	}
-	if l.Burst() != 300 {
-		t.Errorf("burst = %d, want 300 (capped)", l.Burst())
+	if l.Burst() != 30 {
+		t.Errorf("burst = %d, want 30 (capped)", l.Burst())
 	}
 }
 
@@ -56,8 +59,8 @@ func TestFinMindClient_UsesConfiguredLimiter(t *testing.T) {
 	if l == nil {
 		t.Fatal("RateLimiter() = nil")
 	}
-	if l.Burst() != 300 {
-		t.Errorf("client burst = %d, want 300", l.Burst())
+	if l.Burst() != 30 {
+		t.Errorf("client burst = %d, want 30 (2026-12-08: small burst; the account-level ceiling is the shared quota tracker)", l.Burst())
 	}
 	_ = time.Second
 }

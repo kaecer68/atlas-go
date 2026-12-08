@@ -34,6 +34,26 @@ const (
 	finmindRateLimitFree    = 600  // 600 requests per hour for the free tier
 	finmindRateLimitSponsor = 6000 // Sponsor tier: 6000/hr (2026-08-30 upgrade)
 	finmindBurst            = 60
+	// finmindHourlyBudgetToken / finmindHourlyBudgetAnon are the ACCOUNT-level
+	// hourly budgets we enforce across every process.
+	//
+	// Official limits (FinMind llms.txt, 2026-12): "300 requests/hour (without
+	// token), 600/hour (free registered token)" — the window is per ACCOUNT,
+	// not per process. The in-process token bucket (rate.Limiter) cannot see
+	// the other containers: with the main API, five cron containers, the prism
+	// worker, hermes' atlas-mcp and the dev box all holding their own
+	// 600/hr bucket, the aggregate can exceed the account window while every
+	// individual bucket believes it is within budget. The upstream answer when
+	// that happens is the confusing 400 "Your level is register. Please update
+	// your user level." — it is a throttling verdict, not a plan verdict, and
+	// it self-heals (observed 2026-12-08: the same token answered 400 for every
+	// dataset for ~20 minutes, then 200 again).
+	//
+	// We therefore keep 10% headroom under the upstream number and enforce the
+	// budget through the SHARED quota state file, so the ceiling is one
+	// account-wide number instead of N per-process ones.
+	finmindHourlyBudgetToken = 540
+	finmindHourlyBudgetAnon  = 270
 )
 
 // finmindRateLimitPerHour returns the LOCAL FinMind request budget per hour.
@@ -52,18 +72,34 @@ func finmindRateLimitPerHour() int {
 	return finmindRateLimitFree
 }
 
-// newFinMindRateLimiter builds the shared rate limiter for the configured
-// hourly budget, with a burst of rate/10 bounded to [60, 300] — enough to
-// absorb startup stampedes (auto_cycle_update aggregates many symbols at
-// once) without risking a 402 from the upstream quota.
+// finmindHourlyBudget returns the shared per-hour budget for the account
+// (token tier = 540 with headroom under the upstream 600; anonymous = 270 under
+// the upstream 300). Override with FINMIND_HOURLY_LIMIT.
+func finmindHourlyBudget(apiKey string) int {
+	if v := strings.TrimSpace(os.Getenv("FINMIND_HOURLY_LIMIT")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n
+		}
+	}
+	if strings.TrimSpace(apiKey) == "" {
+		return finmindHourlyBudgetAnon
+	}
+	return finmindHourlyBudgetToken
+}
+
+// newFinMindRateLimiter builds the per-process rate limiter.
+//
+// The burst is deliberately SMALL (finmindBurst) even though the steady rate
+// allows 600/hr: a large burst lets every container fire its whole bucket at
+// once after a restart (the "startup stampede"), which is exactly the shape
+// the upstream answers with 400 "Your level is register". The account-level
+// ceiling now lives in the shared quota tracker; this bucket is only the
+// per-process smoothing layer in front of it.
 func newFinMindRateLimiter() *rate.Limiter {
 	perHour := finmindRateLimitPerHour()
-	burst := perHour / 10
-	if burst < finmindBurst {
-		burst = finmindBurst
-	}
-	if burst > 300 {
-		burst = 300
+	burst := finmindBurst
+	if burst > 30 {
+		burst = 30
 	}
 	return rate.NewLimiter(rate.Limit(float64(perHour)/3600.0), burst)
 }
@@ -143,6 +179,28 @@ func FinMindDailyLimit() int { return finmindDailyLimitResolved() }
 // doesn't get paged just because the daily budget ran out.
 var ErrQuotaExhausted = fmt.Errorf("finmind: daily quota exhausted")
 
+// ErrLevelRestricted is returned when FinMind answers with its
+// "Your level is register. Please update your user level." verdict.
+//
+// It is a THROTTLING/plan condition, not an outage: the upstream either does
+// not include the dataset in the current plan (Sponsor-only dataset on a Free
+// account — the Sponsor subscription expired 2026-09-30) or is refusing
+// because the account's hourly window is spent (600/hr with a registered
+// token, 300/hr anonymous — official FinMind llms.txt). Production proof that
+// it is not an outage: the same token answered 400 for every dataset for ~20
+// minutes and then 200 again (2026-12-08).
+//
+// Consumers must NOT retry immediately and must NOT trip a breaker on it —
+// doing both is what kept the finmind channel "error / circuit breaker open"
+// long after the upstream had recovered.
+// It wraps ErrQuotaExhausted on purpose: every existing consumer (channel
+// warn mapping, cache fallback, the
+// atlas_data_aggregator_failures_total{kind="quota"} metric) must keep
+// treating a budget/plan condition as "no fresh data, use the cache" instead
+// of as an outage — while errors.Is(err, ErrLevelRestricted) still identifies
+// this specific verdict.
+var ErrLevelRestricted = fmt.Errorf("finmind: level restricted (plan or hourly window): %w", ErrQuotaExhausted)
+
 type FinMindClient struct {
 	apiKey string
 	// keyMu guards apiKey reads/writes: UpdateSharedFinMindAPIKey (issue
@@ -203,6 +261,22 @@ const finmindIPBanDefaultRetryAfterSec = 1020
 // the client's own credential to the literal scrub.
 func sanitizeFinMindBody(body string, secrets ...string) string {
 	return redactUpstreamText(body, secrets...)
+}
+
+// finmindLevelRestrictedBody reports whether upstream text is FinMind's
+// "Your level is register. Please update your user level." verdict.
+//
+// It is emitted both for a plan that does not include the requested dataset
+// (Sponsor-only datasets on a Free account) AND for the account's hourly
+// window being exhausted — the two are indistinguishable from the body alone,
+// so the caller must treat it as a THROTTLING condition (no breaker trip, no
+// retry) rather than as an outage. Production evidence 2026-12-08: the same
+// token answered this for every dataset for ~20 minutes and then 200 again,
+// while /v2/user_info reported level=Free with 95 of 600 requests used.
+func finmindLevelRestrictedBody(body string) bool {
+	lower := strings.ToLower(body)
+	return strings.Contains(lower, "your level is register") ||
+		strings.Contains(lower, "please update your user level")
 }
 
 // finmindUpstreamQuotaReason renders the reason stored with the upstream quota
@@ -268,6 +342,18 @@ func GetSharedFinMindClient(apiKey string, stateDir ...string) *FinMindClient {
 	}
 	sharedFinMindClientOnce.Do(func() {
 		sharedFinMindClient = newFinMindClientInternal(apiKey, dir)
+		// The account-level hourly ceiling (600/hr with a registered token,
+		// 300/hr anonymous — official FinMind llms.txt) is enforced through
+		// the SHARED state file, so it counts every process on the host
+		// instead of one bucket per container.
+		//
+		// It is attached HERE, on the shared/production constructor, and not
+		// on every client: the hourly budget is an ACCOUNT budget, so it
+		// belongs to the one client that production uses. Standalone
+		// clients (NewFinMindClient*) are the test-facing constructors, and
+		// a shared default state dir would otherwise make a test run trip
+		// the account ceiling.
+		sharedFinMindClient.quotaTracker.SetHourlyLimit(finmindHourlyBudget(apiKey))
 	})
 	return sharedFinMindClient
 }
@@ -416,6 +502,14 @@ func (c *FinMindClient) quotaGateError() error {
 		}
 		return fmt.Errorf("finmind: %w (upstream-exhausted, used=%d, remaining=0, observed_at=%s, reason=%s)",
 			ErrQuotaExhausted, used, at.UTC().Format(time.RFC3339), clampForError(reason, 200))
+	}
+	// Hourly ceiling reached (account-level, shared across processes). This is
+	// a DIFFERENT wait than the daily one: the next hour re-opens the budget,
+	// the next day does not matter. Keep both sentinels in the chain so
+	// callers can tell "wait for the hour" from "wait for the day".
+	if c.quotaTracker.HourlyLimit() > 0 && c.quotaTracker.HourlyRemaining() <= 0 {
+		return fmt.Errorf("finmind: %w (hourly-limit=%d, used=%d, remaining=0; the upstream account window re-opens on the hour)",
+			ErrHourlyQuotaExhausted, c.quotaTracker.HourlyLimit(), used)
 	}
 	return fmt.Errorf("finmind: %w (used=%d, remaining=%d)", ErrQuotaExhausted, used, c.quotaTracker.Remaining())
 }
@@ -578,6 +672,30 @@ func (c *FinMindClient) fetchDataset(ctx context.Context, dataset string, dataId
 			c.markDailyQuotaExhausted(finmindUpstreamQuotaReason(resp.StatusCode, safeBody))
 			c.breakerRecordSuccess()
 			return nil, fmt.Errorf("finmind: %w (upstream HTTP %d): %s", ErrQuotaExhausted, resp.StatusCode, safeBody)
+		}
+		// 400 "Your level is register. Please update your user level." is
+		// FinMind's THROTTLING verdict, not a plan verdict — production proof
+		// (2026-12-08): the same token, the same host and the same datasets
+		// answered 400 for every dataset for ~20 minutes and then answered
+		// 200 again, with `GET /v2/user_info` reporting level=Free and
+		// user_count=95 of 600. A real plan problem (e.g. a Sponsor-only
+		// dataset on a Free account — the Sponsor subscription expired
+		// 2026-09-30) never heals on its own.
+		//
+		// Consequences of mis-classifying it (what production showed):
+		//   * breakerRecordFailure ⇒ the breaker OPENED and the finmind
+		//     channel stayed "circuit breaker open" long after the upstream
+		//     had recovered;
+		//   * the generic 400 branch kept RETRYING every probe (the margin
+		//     provider polls every 5 minutes) — spending calls that could
+		//     not succeed.
+		//
+		// So: treat it like the other throttling conditions — no breaker
+		// failure, no retry, and a typed error the caller can classify.
+		if finmindLevelRestrictedBody(safeBody) {
+			c.breakerRecordSuccess()
+			return nil, fmt.Errorf("finmind: %w (upstream HTTP %d, plan-or-window restricted): %s",
+				ErrLevelRestricted, resp.StatusCode, safeBody)
 		}
 		// 403 "ip banned" is FinMind's per-IP rate-limit signal — a
 		// throttling condition that self-heals after retry_after, NOT an

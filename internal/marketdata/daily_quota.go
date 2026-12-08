@@ -82,11 +82,16 @@ type DailyQuotaTracker struct {
 	stateFile  string
 	lockFile   string
 	dailyLimit int
+	// hourlyLimit is the per-HOUR ceiling shared through the same state file
+	// (0 = hourly budget not enforced). It exists because the upstream limit
+	// that actually bites is hourly and account-level, not daily.
+	hourlyLimit int
 
 	// callsToday / lastReset / upstream* mirror the last observed durable
 	// state. They are a cache: every read path refreshes them from the file
 	// under the cross-process lock, so they never go stale across processes.
 	callsToday        int
+	hourUsed          int
 	lastReset         time.Time
 	upstreamExhausted bool
 	upstreamReason    string
@@ -146,6 +151,14 @@ var ErrQuotaStateUnavailable = errors.New("daily quota state unavailable")
 // quota day). Callers must treat it as "budget unknown" and fail closed.
 var ErrQuotaStateCorrupt = errors.New("daily quota state corrupt")
 
+// ErrHourlyQuotaExhausted reports that the shared per-HOUR ceiling is spent.
+// It is a different condition from ErrQuotaExhausted (the daily ceiling): the
+// remedy is to wait for the next hour, not for the next quota day. It wraps
+// ErrQuotaExhausted so every existing consumer (cache fallback, warn mapping,
+// the quota-kind metric) keeps treating it as "no fresh data", while
+// errors.Is(err, ErrHourlyQuotaExhausted) identifies it precisely.
+var ErrHourlyQuotaExhausted = fmt.Errorf("finmind: hourly quota exhausted: %w", ErrQuotaExhausted)
+
 // QuotaState is the persisted state format.
 type QuotaState struct {
 	CallsToday int       `json:"calls_today"`
@@ -163,6 +176,60 @@ type QuotaState struct {
 	// across restarts until the quota day rolls over.
 	QuotaUnknown       bool   `json:"quota_unknown,omitempty"`
 	QuotaUnknownReason string `json:"quota_unknown_reason,omitempty"`
+	// Hours counts the calls spent in each UTC hour, keyed by "2006-01-02T15".
+	//
+	// Why an hourly map next to the daily counter: FinMind's free tier
+	// allows 600 requests per HOUR for the whole ACCOUNT (official llms.txt:
+	// "300 requests/hour (without token), 600/hour (free registered token)"),
+	// and the upstream answers 400 "Your level is register. Please update
+	// your user level." when that window is exhausted. The daily counter
+	// alone cannot express that limit, and the in-process token bucket
+	// (rate.Limiter) is per PROCESS — with N containers each allowed
+	// 600/hr the aggregate can blow the account-level window while every
+	// individual bucket still believes it is within budget. This map makes
+	// the hourly ceiling shared across every process that reads the same
+	// state file, exactly like the daily counter.
+	Hours map[string]int `json:"hours,omitempty"`
+}
+
+// SetHourlyLimit enables (or, with n <= 0, disables) the shared per-hour
+// ceiling. The limit is enforced across every process that shares the state
+// file, which is what makes it an ACCOUNT-level budget instead of a
+// per-process one.
+func (t *DailyQuotaTracker) SetHourlyLimit(n int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if n < 0 {
+		n = 0
+	}
+	t.hourlyLimit = n
+}
+
+// quotaHourKey is the UTC hour bucket key ("2006-01-02T15"). The upstream
+// counts its hourly window from the first request of the hour, so bucketing by
+// clock hour is the closest local approximation — and erring on the strict
+// side (a call near the boundary belongs to the bucket it lands in) keeps the
+// local ceiling below the upstream's.
+func quotaHourKey(t time.Time) string {
+	return t.UTC().Format("2006-01-02T15")
+}
+
+// pruneQuotaHours drops hour buckets older than the previous one: only the
+// current and the immediately previous hour can still be written to, and the
+// file has to stay small.
+func pruneQuotaHours(hours map[string]int, now time.Time) {
+	if len(hours) == 0 {
+		return
+	}
+	keep := map[string]bool{
+		quotaHourKey(now):                 true,
+		quotaHourKey(now.Add(-time.Hour)): true,
+	}
+	for k := range hours {
+		if !keep[k] {
+			delete(hours, k)
+		}
+	}
 }
 
 // NewDailyQuotaTracker creates a new daily quota tracker.
@@ -196,10 +263,55 @@ func (t *DailyQuotaTracker) AllowCall() bool {
 		if st.CallsToday >= t.dailyLimit {
 			return false
 		}
+		if t.hourlyLimit > 0 {
+			now := time.Now()
+			key := quotaHourKey(now)
+			if st.Hours == nil {
+				st.Hours = map[string]int{}
+			}
+			if st.Hours[key] >= t.hourlyLimit {
+				return false
+			}
+			st.Hours[key]++
+			pruneQuotaHours(st.Hours, now)
+		}
 		st.CallsToday++
 		return true
 	})
 	return allowed
+}
+
+// HourlyLimit returns the configured shared per-hour ceiling (0 = disabled).
+func (t *DailyQuotaTracker) HourlyLimit() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.hourlyLimit
+}
+
+// HourlyRemaining returns the calls left in the CURRENT hour across every
+// process sharing this state file (0 when the hourly ceiling is spent, when
+// the hourly budget is not enforced, or when the state is unreadable).
+func (t *DailyQuotaTracker) HourlyRemaining() int {
+	remaining := 0
+	t.readThrough(func(err error) {
+		if err != nil {
+			remaining = 0 // fail closed: budget unknown is not budget available
+			return
+		}
+		// readThrough already holds t.mu — do NOT lock it again here
+		// (sync.Mutex is not reentrant: locking inside the callback
+		// deadlocks the whole package).
+		limit := t.hourlyLimit
+		used := t.hourUsed
+		if limit <= 0 {
+			remaining = 0
+			return
+		}
+		if r := limit - used; r > 0 {
+			remaining = r
+		}
+	})
+	return remaining
 }
 
 // Remaining returns the number of calls remaining today across every process
@@ -665,6 +777,7 @@ func (t *DailyQuotaTracker) applyLocked(st QuotaState) {
 	t.lastReset = st.LastReset
 	t.upstreamExhausted = st.UpstreamExhausted
 	t.upstreamReason = st.UpstreamReason
+	t.hourUsed = st.Hours[quotaHourKey(time.Now())]
 	t.upstreamAt = time.Time{}
 	if st.UpstreamAt != "" {
 		if at, err := time.Parse(time.RFC3339, st.UpstreamAt); err == nil {

@@ -117,6 +117,11 @@ func NewFinMindGovernmentBankProvider(apiKey, stateDir string) *FinMindGovernmen
 		stateDir = "data/state"
 	}
 	tracker := NewDailyQuotaTracker("finmind_sponsor", stateDir, finmindGovBankDailyLimit)
+	// The hourly ceiling is an ACCOUNT-level number (the official limits are
+	// per account, not per dataset), so this provider — which has its own
+	// tracker file because it is a separate channel — must spend from the
+	// same account window as everything else.
+	tracker.SetHourlyLimit(finmindHourlyBudget(apiKey))
 	GlobalQuotaRegistry().Register("finmind_sponsor", tracker)
 	return &FinMindGovernmentBankProvider{
 		client: &FinMindClient{
