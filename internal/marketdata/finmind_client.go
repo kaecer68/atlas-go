@@ -105,16 +105,23 @@ func newFinMindRateLimiter() *rate.Limiter {
 }
 
 // finmindObservedUpstreamRefusalLimit is the call count at which FinMind
-// ACTUALLY refused this account: on 2026-09-26 02:10Z the shared tracker
-// stood at 12,500 calls for the quota day when the upstream answered
-// 402 `finmind: daily quota exhausted: {"msg":"Requests reach the upper
-// limit. ..."}` on the auto_quote_backfill run (824 symbols).
+// ACTUALLY refused this account: on 2026-12-08 13:18Z (21:18 Taipei) the
+// shared tracker stood at 654 calls for the quota day when the upstream
+// answered 402 `{"msg":"Requests reach the upper limit. ..."}`.
 //
-// This is an OBSERVATION, not a budget. The local ceiling must stay strictly
-// below it (see finmindDailyLimit) so the platform stops itself instead of
-// discovering the wall with a 402, and so every "reserve" derived from the
-// ceiling keeps the headroom it claims to keep.
-const finmindObservedUpstreamRefusalLimit = 12500
+// ⚠️ That number invalidates the OLD assumption (12,500/day, observed
+// 2026-09-26 while the Sponsor plan — 6000/hr — was still active). The
+// account is now **Free**, and `GET /v2/user_info` reports the SAME 600 in
+// all three quota fields:
+//
+//	{"level_title":"Free","api_request_limit":600,
+//	 "api_request_limit_hour":600,"api_request_limit_day":600}
+//
+// i.e. the Free plan's daily allowance is 600 requests — 20× smaller than the
+// ceiling this code used to ship. It also resets at **Taipei midnight**
+// (observed 2026-12-09 00:56 Taipei: user_count=0, first_request_time empty,
+// while UTC was still 2026-12-08 16:56).
+const finmindObservedUpstreamRefusalLimit = 654
 
 // finmindDailyLimit is the LOCAL daily call ceiling enforced by the shared
 // DailyQuotaTracker. We track this so concurrent callers (auto_cycle_update,
@@ -125,21 +132,25 @@ const finmindObservedUpstreamRefusalLimit = 12500
 // 35642c13 switched auto_quote_backfill from Fugle to FinMind, multiplying
 // the call volume against this single channel).
 //
-// 14400 → 12000 (fix/finmind-quota-honor-402-r, 2026-09-26 production
-// evidence): 14400 was inferred from a 2026-09-02 exhaustion (used=14400) and
-// was stale — the upstream now refuses at ~12,500. Every stop-loss built on
-// 14400 was therefore past the real wall: the auto_quote_backfill floor of
-// 1,500 calls only stopped at 12,900 calls, i.e. ~400 calls AFTER FinMind had
-// already started answering 402, so the backfill spent its day burning
-// guaranteed failures and the shared budget. The ceiling is now 12,000 — 500
-// calls (4%) below the observed refusal point — so the local gate trips
-// first, and downstream reserves (1,500 for the backfill, 500 for the
-// sbl/tdcc history backfill) are measured against a number that is actually
-// usable. Anything derived from this constant must be re-derived when the
-// upstream tier changes: override the ceiling with FINMIND_DAILY_LIMIT
-// instead of editing the constant blindly, and never raise it above
-// finmindObservedUpstreamRefusalLimit to make a test or an incident "pass".
-const finmindDailyLimit = 12000
+// 12,000 → 540 (2026-12-08/09 production evidence): the account is on the
+// Free plan, whose daily allowance is 600 requests (`/v2/user_info`,
+// api_request_limit_day=600) and which the upstream enforced with a 402 at
+// 654 calls. The previous 12,000 was measured while the Sponsor plan
+// (6000/hr) was active and expired 2026-09-30 — i.e. the ceiling had been
+// derived from a tier the account no longer has. 540 keeps 10% headroom and
+// leaves room for the app's own probes (measured ~250-350/day) to coexist
+// with a backfill on the same day.
+//
+// Override with FINMIND_DAILY_LIMIT (a tier change is a config change), and
+// NEVER raise it above finmindObservedUpstreamRefusalLimit to make a test or
+// an incident "pass".
+//
+// Day boundary: the upstream resets at TAIPEI midnight (observed 2026-12-09
+// 00:56 Taipei: user_count=0 while UTC was still 2026-12-08 16:56). The local
+// tracker still rolls over at UTC midnight, which is CONSERVATIVE in the right
+// direction (we reset 8h later, never earlier), so the latch can only hold
+// longer than the upstream — not shorter.
+const finmindDailyLimit = 540
 
 // finmindDailyLimitResolved returns the effective local daily ceiling: the
 // FINMIND_DAILY_LIMIT env var when it holds a positive integer, else
@@ -340,6 +351,20 @@ func GetSharedFinMindClient(apiKey string, stateDir ...string) *FinMindClient {
 	if len(stateDir) > 0 && stateDir[0] != "" {
 		dir = stateDir[0]
 	}
+	// Test binaries must never share the production quota counter.
+	//
+	// The callers' default is the repo-relative "data/state", which inside
+	// `go test` means <pkg>/data/state — the FINMIND_DAILY_QUOTA counter
+	// persists there across runs, so a suite could spend the whole day's
+	// allowance and start failing on ErrQuotaExhausted (2026-12-08: daily
+	// calls accumulated to 1,376 with the old 12,000 ceiling; after the
+	// ceiling moved to the Free tier's 540 it locked the suite out within a
+	// few runs). A test binary is identified by its own name ending in
+	// ".test" (how `go test` builds it), which keeps production behaviour
+	// byte-for-byte unchanged.
+	if strings.HasSuffix(os.Args[0], ".test") {
+		dir = standaloneQuotaStateDir()
+	}
 	sharedFinMindClientOnce.Do(func() {
 		sharedFinMindClient = newFinMindClientInternal(apiKey, dir)
 		// The account-level hourly ceiling (600/hr with a registered token,
@@ -393,9 +418,36 @@ func ResetSharedFinMindClient() {
 // NewFinMindClient creates a standalone FinMindClient with its own rate limiter.
 // Prefer GetSharedFinMindClient in production to avoid multiple independent
 // token buckets that can collectively exceed the free-tier limit.
+// NewFinMindClient creates a standalone client.
+//
+// Test-facing constructor: production goes through GetSharedFinMindClient
+// (which is where the account-level hourly/daily budgets and the shared state
+// file live). The state dir is a per-process temp dir on purpose — pointing it
+// at the repo's data/state made every test run spend from the SAME quota
+// counter as production's, so a suite would trip the account ceiling
+// (2026-12-08: daily calls accumulated to 1,376 across runs and the quota gate
+// started refusing inside `go test`).
 func NewFinMindClient(apiKey string) *FinMindClient {
-	return newFinMindClientInternal(apiKey, "data/state")
+	return newFinMindClientInternal(apiKey, standaloneQuotaStateDir())
 }
+
+// standaloneQuotaStateDir returns (once per process) an isolated directory for
+// standalone clients' quota state.
+func standaloneQuotaStateDir() string {
+	standaloneQuotaDirOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "atlas-finmind-quota-")
+		if err != nil {
+			dir = os.TempDir()
+		}
+		standaloneQuotaDir = dir
+	})
+	return standaloneQuotaDir
+}
+
+var (
+	standaloneQuotaDirOnce sync.Once
+	standaloneQuotaDir     string
+)
 
 // SetBaseURL overrides the FinMind API base URL (testing only).
 func (c *FinMindClient) SetBaseURL(u string) { c.baseURL = u }

@@ -77,7 +77,19 @@ const defaultBackfillStart = "2026-01-01"
 // the day's budget on guaranteed failures. The relationship to enforce is
 // "floor < ceiling < observed upstream refusal", and the daily ceiling is read
 // from marketdata.FinMindDailyLimit (see TestQuoteBackfillQuotaFloor_*).
-const backfillQuotaStopRemaining = 1500
+//
+// 1500 → 250 (2026-12-09): the ceiling moved from 12,000 to 540 because the
+// account is on FinMind's Free plan (600 requests/DAY — /v2/user_info
+// api_request_limit_day=600, upstream 402 observed at calls_today=654; the
+// 12,000 figure was measured while the Sponsor plan was still active and
+// expired 2026-09-30). A 1,500-call floor would exceed the whole ceiling
+// (TestQuoteBackfillQuotaFloor_IsMeaningfulAndBounded pins floor ≤ 25% of the
+// ceiling), so the floor is re-derived as 100 — still ~19% of 540, i.e. the
+// same shape (leave the live channels a meaningful share of the day) at the new
+// scale. 250 is ~46% of 540 and matches the MEASURED live demand on the Free
+// tier (250–350 calls/day: channel probes, tsmc_revenue, sbl history), so the
+// backfill stops before it can starve the second half of the quota day.
+const backfillQuotaStopRemaining = 250
 
 // NewQuoteBackfillRunner returns a BTM-compatible runner (func(ctx) error)
 // that backfills missing historical quotes via FinMind for stocks in

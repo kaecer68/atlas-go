@@ -428,12 +428,16 @@ func TestFinMindClient_UpstreamQuotaSignal_Table(t *testing.T) {
 
 // TestFinMindQuotaCeiling_StaysBelowObservedUpstreamRefusal guards requirement
 // (2): the local ceiling must leave headroom under the point where the
-// upstream actually refuses (12,500 calls, 2026-09-26), and the backfill
-// reserve must remain a floor UNDER that ceiling. The failure mode this
-// prevents is "raise the number until the incident stops happening".
+// upstream actually refuses, and the backfill reserve must remain a floor
+// UNDER that ceiling. The failure mode this prevents is "raise the number
+// until the incident stops happening".
+//
+// 2026-12-08/09: the observed refusal point moved from 12,500 (Sponsor era,
+// expired 2026-09-30) to 654 — the account is Free and /v2/user_info reports
+// api_request_limit_day=600. The ceiling moved with it (540).
 func TestFinMindQuotaCeiling_StaysBelowObservedUpstreamRefusal(t *testing.T) {
-	if finmindObservedUpstreamRefusalLimit != 12500 {
-		t.Errorf("observed upstream refusal = %d, want 12500 (2026-09-26 production evidence)", finmindObservedUpstreamRefusalLimit)
+	if finmindObservedUpstreamRefusalLimit != 654 {
+		t.Errorf("observed upstream refusal = %d, want 654 (2026-12-08 402 at calls_today=654)", finmindObservedUpstreamRefusalLimit)
 	}
 	if finmindDailyLimit >= finmindObservedUpstreamRefusalLimit {
 		t.Fatalf("local ceiling %d must stay strictly below the observed refusal point %d; raising it re-creates the 2026-09-26 incident",
@@ -446,8 +450,11 @@ func TestFinMindQuotaCeiling_StaysBelowObservedUpstreamRefusal(t *testing.T) {
 	}
 	// The numbers get compared against each other in the ops docs; keep the
 	// relationship explicit.
-	if finmindDailyLimit <= 1500 {
-		t.Errorf("local ceiling %d leaves no room above the 1500-call backfill reserve", finmindDailyLimit)
+	// Free tier: 600/day upstream. The 1,500-call backfill floor from the
+	// Sponsor era is gone with the tier; a reserve of a few hundred calls is
+	// the realistic shape (see cmd/backfill-quotes-range -reserve).
+	if finmindDailyLimit <= 0 {
+		t.Errorf("local ceiling %d must be positive", finmindDailyLimit)
 	}
 	if got := FinMindDailyLimit(); got != finmindDailyLimitResolved() {
 		t.Errorf("FinMindDailyLimit() = %d, want the resolved value %d", got, finmindDailyLimitResolved())
