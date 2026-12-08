@@ -21,7 +21,15 @@
 # when Docker copy fails or the shell exits early.
 #
 # Modes (2026-09-26, FU-20260926-15):
-#   (default)                 Docker images + host binaries. Requires docker.
+#   (default)                 Docker images + host binaries. Needs a docker CLI
+#                             and daemon; resolved from PATH, then
+#                             ~/.orbstack/bin, /usr/local/bin, /opt/homebrew/bin,
+#                             Docker.app (DOCKER_BIN overrides). Missing CLI,
+#                             unreachable daemon, or images that do not exist
+#                             locally ⇒ exit 3 ("not verified"), never a fake
+#                             "stale" (2026-12-08: the Mac Mini's OrbStack CLI is
+#                             not on a non-interactive ssh PATH, so every image
+#                             read as "unavailable" while nothing was checked).
 #   --host-only               Host binaries ONLY. Never invokes docker at all, so
 #                             it is safe inside the pre-push hook (a push must not
 #                             depend on a docker daemon) and on the dev box.
@@ -71,8 +79,59 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-DOCKER_BIN="${DOCKER_BIN:-docker}"
+DOCKER_EXPLICIT=0
+[ -n "${DOCKER_BIN:-}" ] && DOCKER_EXPLICIT=1
+DOCKER_BIN="${DOCKER_BIN:-}"
 FRESHNESS_TMPDIR="${FRESHNESS_TMPDIR:-${TMPDIR:-/tmp}}"
+
+# ── docker discovery (2026-12-08) ─────────────────────────────────────
+# Background: on the Mac Mini the CLI lives in ~/.orbstack/bin and is NOT on the
+# PATH of a non-interactive `ssh host 'make check-binaries'`, and this MacBook
+# has no docker at all. The old hardcoded `DOCKER_BIN=docker` then made every
+# `docker create` fail, which fell through to "image unavailable" for all seven
+# images and exited 1 — i.e. the gate reported "7 images stale" when it had
+# verified NOTHING. That is the exact "green because it could not run" shape the
+# rest of this script avoids, inverted (red because it could not look).
+#
+# Rules:
+#   · explicit DOCKER_BIN (env or --docker) always wins, even if bogus
+#   · otherwise: PATH first, then the well-known install locations
+#   · --host-only never needs docker, so it is exempt from the failure below
+resolve_docker_bin() {
+    if [ -n "$DOCKER_BIN" ]; then
+        printf '%s' "$DOCKER_BIN"
+        return 0
+    fi
+    local candidate
+    for candidate in \
+        docker \
+        "${HOME:-/nonexistent}/.orbstack/bin/docker" \
+        /usr/local/bin/docker \
+        /opt/homebrew/bin/docker \
+        /Applications/Docker.app/Contents/Resources/bin/docker; do
+        if command -v "$candidate" >/dev/null 2>&1 && "$candidate" --version >/dev/null 2>&1; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [ "$HOST_ONLY" -eq 1 ]; then
+    DOCKER_BIN="${DOCKER_BIN:-docker}"   # never used in this mode
+elif ! DOCKER_BIN="$(resolve_docker_bin)"; then
+    echo "SKIP: 找不到可用的 docker CLI — 本次【沒有驗證】image 內的 binary。" >&2
+    echo "      這不是「image 都過期」，是「沒有能力檢查」。PATH=$PATH" >&2
+    echo "      修法（任一）:" >&2
+    echo "        export PATH=\"\$HOME/.orbstack/bin:\$PATH\"   # OrbStack" >&2
+    echo "        DOCKER_BIN=/path/to/docker ./scripts/check-binary-freshness.sh" >&2
+    echo "      只想驗宿主端 bin/atlas* → 用 --host-only（不需要 docker）。" >&2
+    exit 3
+elif [ "$DOCKER_EXPLICIT" -eq 0 ] && ! "$DOCKER_BIN" info >/dev/null 2>&1; then
+    echo "SKIP: docker CLI 找得到（${DOCKER_BIN}）但 daemon 連不上 — 本次【沒有驗證】image。" >&2
+    echo "      這不是「image 都過期」。先啟動 Docker/OrbStack，或用 --host-only。" >&2
+    exit 3
+fi
 # Host-native build outputs only (Makefile: build-backend → bin/atlas,
 # build-mcp / rebuild-host-bin → bin/atlas-mcp). Deliberately an explicit list,
 # not a glob: bin/atlas-linux is a legacy cross-build artifact nothing rebuilds,
@@ -82,6 +141,8 @@ HOST_BINARIES=('bin/atlas' 'bin/atlas-mcp')
 declare -a TEMP_CONTAINERS=()
 declare -a TEMP_FILES=()
 HOST_CHECKED=0   # host binaries actually evaluated (0 ⇒ nothing to judge)
+IMAGES_CHECKED=0     # docker images actually inspected
+IMAGES_UNAVAILABLE=0 # docker images that do not exist locally (cannot verify)
 
 declare -a STALE=()
 declare -a MISSING_BUILDINFO=()
@@ -181,12 +242,14 @@ check_image_binary() {
 
     container=$("$DOCKER_BIN" create --label atlas.binary-freshness=true "$image" 2>/dev/null || true)
     if [ -z "$container" ]; then
+        IMAGES_UNAVAILABLE=$((IMAGES_UNAVAILABLE + 1))
         MISSING_BUILDINFO+=("$label (image unavailable: $image)")
         echo "  ⚠ $label: image unavailable ($image)" >&2
         return 0
     fi
     TEMP_CONTAINERS+=("$container")
     TEMP_FILES+=("$tmp_bin")
+    IMAGES_CHECKED=$((IMAGES_CHECKED + 1))
     "$DOCKER_BIN" cp "$container:$binary" "$tmp_bin"
     check_one "$label" "$(extract_commit_host "$tmp_bin")"
 }
@@ -293,6 +356,13 @@ fi
 if [ ${#MISSING_BUILDINFO[@]} -gt 0 ]; then
     echo "  ⚠ MISSING_BUILDINFO (${#MISSING_BUILDINFO[@]}):"
     printf '    %s\n' "${MISSING_BUILDINFO[@]}"
+fi
+if [ "$HOST_ONLY" -eq 0 ] && [ "$IMAGES_CHECKED" -eq 0 ] && [ "$IMAGES_UNAVAILABLE" -gt 0 ] && [ ${#STALE[@]} -eq 0 ]; then
+    echo ""
+    echo "  沒有可驗證的 image：$IMAGES_UNAVAILABLE 個 image 在本機不存在 ⇒ 本次【沒有驗證】image binary。"
+    echo "  這不是「過期」，是「這台機器沒有那些 image」（例：開發機從不 build image）。"
+    echo "  要驗 image ⇒ 在部署主機上跑；只想驗宿主端 ⇒ --host-only。"
+    exit 3
 fi
 echo ""
 if [ "$HOST_ONLY" -eq 1 ]; then
