@@ -36,7 +36,7 @@ jobs:
           req = urllib.request.Request(
               "https://api.support.ai-public.win/v1/ingest",
               data=body,
-              headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+              headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "support-hub-ingest/1.0"},
               method="POST",
           )
           try:
