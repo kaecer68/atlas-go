@@ -17,6 +17,8 @@ import (
 	"github.com/kaecer68/atlas-go/internal/config"
 )
 
+var supportUUIDRe = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
 func b64urlJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return base64.RawURLEncoding.EncodeToString(b)
@@ -132,26 +134,26 @@ func (h *Handler) handleSupportUserStatus(w http.ResponseWriter, r *http.Request
 		return
 	}
 	userID := r.PathValue("userId")
-	if userID == "" {
+	if !supportUUIDRe.MatchString(userID) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_user_id"})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	upstreamURL := fmt.Sprintf("%s/api/v1/internal/support/users/%s/status", base, url.PathEscape(userID))
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, upstreamURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, upstreamURL, nil) // #nosec G704 -- base URL is operator-configured; userID is UUID-validated and path-escaped
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "upstream_request_failed"})
 		return
 	}
 	req.Header.Set("X-Internal-Key", internalKey)
 	req.Header.Set("Accept", "application/json")
-	resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req) // #nosec G704 -- base URL is operator-configured; userID is UUID-validated and path-escaped
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "upstream_unreachable"})
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound {
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
 		return
