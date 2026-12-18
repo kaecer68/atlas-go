@@ -60,6 +60,7 @@ var AuthFreeExactPaths = map[string]bool{
 	"/api/backtest":               true,
 	"/api/auth":                   true,
 	"/api/user":                   true,
+	"/api/support/context":        true,
 	"/api/risk":                   true,
 	"/api/janus":                  true,
 	"/api/regime":                 true,
@@ -97,6 +98,7 @@ var AuthFreePrefixPaths = []string{
 	"/api/backtest/",
 	"/api/auth/",
 	"/api/user/",
+	"/internal/support/",
 	"/api/strategies/",
 	"/api/risk/",
 	"/api/janus/",
@@ -142,6 +144,7 @@ func IsPublicReadPath(p string) bool {
 var AuthFreeWritePrefixes = []string{
 	"/api/auth/",
 	"/api/user/",
+	"/internal/support/",
 }
 
 // IsPublicPath reports whether a request with the given method and path
