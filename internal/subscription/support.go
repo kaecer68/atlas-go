@@ -1,18 +1,24 @@
 package subscription
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/kaecer68/atlas-go/internal/config"
 )
+
+var supportUUIDRe = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func b64urlJSON(v any) string {
 	b, _ := json.Marshal(v)
@@ -29,10 +35,11 @@ func signSupportJWT(payload map[string]any, secret string) string {
 }
 
 // RegisterSupportRoutes registers the same-origin context endpoint and the
-// HMAC-signed read-only support health endpoint.
+// HMAC-signed read-only support tools (health and member status).
 func (h *Handler) RegisterSupportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/support/context", h.handleSupportContext)
 	mux.HandleFunc("GET /internal/support/v1/health", h.handleSupportHealth)
+	mux.HandleFunc("GET /internal/support/v1/users/{userId}/status", h.handleSupportUserStatus)
 }
 
 func (h *Handler) handleSupportContext(w http.ResponseWriter, r *http.Request) {
@@ -109,4 +116,61 @@ func (h *Handler) handleSupportHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "data": map[string]any{"status": "ok", "app": "atlas"}})
+}
+
+func (h *Handler) handleSupportUserStatus(w http.ResponseWriter, r *http.Request) {
+	secret := config.GetSecret("SUPPORT_HMAC_SECRET")
+	if secret == "" {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "not_configured"})
+		return
+	}
+	if !verifySupportHMAC(secret, r.Method, r.URL.RequestURI(), r.Header) {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "unauthorized"})
+		return
+	}
+	base := strings.TrimRight(h.goMemberAPIBaseURL, "/")
+	internalKey := config.GetSecret("GO_MEMBER_INTERNAL_KEY")
+	if base == "" || internalKey == "" {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "not_configured"})
+		return
+	}
+	userID := r.PathValue("userId")
+	if !supportUUIDRe.MatchString(userID) {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_user_id"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	upstreamURL := fmt.Sprintf("%s/api/v1/internal/support/users/%s/status", base, url.PathEscape(userID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, upstreamURL, nil) // #nosec G704 -- base URL is operator-configured; userID is UUID-validated and path-escaped
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "upstream_request_failed"})
+		return
+	}
+	req.Header.Set("X-Internal-Key", internalKey)
+	req.Header.Set("Accept", "application/json")
+	resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req) // #nosec G704 -- base URL is operator-configured; userID is UUID-validated and path-escaped
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "upstream_unreachable"})
+		return
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusNotFound {
+		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
+		return
+	}
+	if resp.StatusCode != http.StatusOK {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": fmt.Sprintf("upstream_http_%d", resp.StatusCode)})
+		return
+	}
+	var body struct {
+		OK    bool           `json:"ok"`
+		Data  map[string]any `json:"data"`
+		Error string         `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || !body.OK {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "invalid_upstream_response"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "data": body.Data})
 }
