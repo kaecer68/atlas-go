@@ -1327,6 +1327,7 @@ func run(args []string, deps appDeps) error {
 			// ATLAS_REQUIRE_USER_AUTH=true forces JWT; default is guest TierFree.
 			allowGuest := config.GetSecret("ATLAS_REQUIRE_USER_AUTH") != "true"
 			subHandler.RegisterRoutes(mux, allowGuest)
+			subHandler.RegisterSupportRoutes(mux)
 			if goMemberAPIBaseURL == "" {
 				log.Printf("[Subscription] login/register in legacy HS256 mode (GO_MEMBER_API_BASE_URL unset); registered /api/auth/* + /api/user/* routes (guest=%v)", allowGuest)
 			} else {
