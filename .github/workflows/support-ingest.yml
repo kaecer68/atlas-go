@@ -1,0 +1,46 @@
+name: Support docs ingest
+
+on:
+  push:
+    paths:
+      - "docs/support/**"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: POST docs/support to support-hub
+        env:
+          INGEST_TOKEN: ${{ secrets.SUPPORT_INGEST_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys, urllib.error, urllib.request
+          files = []
+          for p in sorted(glob.glob("docs/support/**/*.md", recursive=True)):
+              with open(p, encoding="utf-8") as fh:
+                  files.append({"path": p, "content": fh.read()})
+          if not files:
+              print("no docs/support markdown files")
+              sys.exit(0)
+          token = os.environ.get("INGEST_TOKEN", "")
+          if not token:
+              print("SUPPORT_INGEST_TOKEN secret is missing", file=sys.stderr)
+              sys.exit(1)
+          body = json.dumps({"app_id": "atlas", "files": files}, ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(
+              "https://api.support.ai-public.win/v1/ingest",
+              data=body,
+              headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=90) as resp:
+                  print(resp.status, resp.read().decode("utf-8"))
+          except urllib.error.HTTPError as exc:
+              print(exc.code, exc.read().decode("utf-8", "replace"), file=sys.stderr)
+              raise
+          PY
