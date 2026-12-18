@@ -2955,7 +2955,7 @@ func run(args []string, deps appDeps) error {
 			// 2026-09-09: connect-src 加 member.goluck.uk — client_web 靜默 SSO(Track C)
 			// 會以 credentials:'include' fetch member 的 /api/v1/auth/session 與
 			// /sso-token(CSP 未設 connect-src 時回退 default-src 'self',跨域 fetch 被擋)。
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://member.goluck.uk")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://support.ai-public.win; style-src 'self' 'unsafe-inline'; connect-src 'self' https://member.goluck.uk https://api.support.ai-public.win")
 			if isPublicPath(r.Method, r.URL.Path) {
 				mux.ServeHTTP(w, r)
 				return
