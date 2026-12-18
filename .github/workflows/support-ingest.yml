@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "docs/support/**"
+      - ".github/workflows/support-ingest.yml"
   workflow_dispatch:
 
 permissions:
