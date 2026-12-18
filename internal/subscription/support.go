@@ -7,10 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kaecer68/atlas-go/internal/config"
 )
 
 func b64urlJSON(v any) string {
@@ -55,7 +56,7 @@ func (h *Handler) handleSupportContext(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"token": nil})
 		return
 	}
-	secret := os.Getenv("SUPPORT_JWT_SECRET")
+	secret := config.GetSecret("SUPPORT_JWT_SECRET")
 	if secret == "" {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "support_context_not_configured"})
 		return
@@ -98,7 +99,7 @@ func verifySupportHMAC(secret, method, pathWithQuery string, headers http.Header
 }
 
 func (h *Handler) handleSupportHealth(w http.ResponseWriter, r *http.Request) {
-	secret := os.Getenv("SUPPORT_HMAC_SECRET")
+	secret := config.GetSecret("SUPPORT_HMAC_SECRET")
 	if secret == "" {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "not_configured"})
 		return
