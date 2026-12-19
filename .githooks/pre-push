@@ -211,10 +211,9 @@ if [ "$mode" = "never" ]; then
   # branch printed nothing: the push went out with no trace that ci-full never
   # ran — the same silent-skip shape as the E4 fetch fail-open.
   echo "ℹ️  pre-push: PRE_PUSH_FULL=never — ci-full 明示跳過（ci-gate 已通過；這是使用者覆寫）"
-elif [ "$mode" = "always" ] || { [ "$mode" = "auto" ] && [ "$code_changed" -eq 1 ]; }; then
+elif [ "$mode" = "always" ]; then
   echo ""
-  echo "🧪 pre-push: diff 含程式碼變更 → 跑 make ci-full (~5-8 min)..."
-  echo "   （PRE_PUSH_FULL=always/never 可覆寫; docs-only diff 自動只跑 ci-gate）"
+  echo "🧪 pre-push: PRE_PUSH_FULL=always → 跑 make ci-full (~5-8 min)..."
   if ! make ci-full 2>&1; then
     echo ""
     echo "❌ pre-push: make ci-full FAILED."
@@ -223,6 +222,11 @@ elif [ "$mode" = "always" ] || { [ "$mode" = "auto" ] && [ "$code_changed" -eq 1
     echo ""
     exit 1
   fi
+elif [ "$code_changed" -eq 1 ]; then
+  # 2026-12-19 CI audit (#C11): 預設 auto 不再在每次 push 重跑完整 ci-full。
+  # 完整 ci-full 是 5-10 分鐘且與 GitHub CI 重複；push 前跑 ci-gate（上方 Gate 1）
+  # 即可。需要完整驗證時在開 PR 前手動 make ci-full，或 PRE_PUSH_FULL=always 強制。
+  echo "ℹ️  pre-push: diff 含程式碼變更，但 auto 模式不重跑完整 ci-full（ci-gate 已通過；需要時手動 make ci-full 或 PRE_PUSH_FULL=always）"
 else
   echo "ℹ️  pre-push: docs-only diff — ci-gate 已足夠（ci-full 跳過）"
 fi
