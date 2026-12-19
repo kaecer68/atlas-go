@@ -40,7 +40,8 @@ export class TrustFooter {
       <div class="trust-footer__disclaimer">${escapeHtml(disclaimer)}</div>
       <div class="trust-footer__links">
         <a href="https://github.com/kaecer68/atlas-go" target="_blank" rel="noopener noreferrer">GitHub</a> ·
-        <a href="/client/strategies">投資心法</a>
+        <a href="/client/strategies">投資心法</a> ·
+        <a href="/client/privacy.html">隱私權與客服告知</a>
       </div>
     </footer>`;
   }
