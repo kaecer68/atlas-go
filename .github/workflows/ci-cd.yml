@@ -443,6 +443,10 @@ jobs:
             - 'Makefile'
             - 'scripts/**'
             - '.github/workflows/**'
+            # Monorepo subprojects (go-member/, atlas-index/) have their own
+            # independent CI; keep them out of the atlas-go code filter.
+            - '!go-member/**'
+            - '!atlas-index/**'
           docs_only:
             - 'docs/**'
             - '*.md'

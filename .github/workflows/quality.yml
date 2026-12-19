@@ -49,6 +49,10 @@ jobs:
             - 'Makefile'
             - 'scripts/**'
             - '.github/workflows/**'
+            # Monorepo subprojects (go-member/, atlas-index/) have their own
+            # independent CI; keep them out of the atlas-go code filter.
+            - '!go-member/**'
+            - '!atlas-index/**'
           # Docs that cmd/atlas-mcp/docsgen embeds into Go code
           # (SSOT: the docFiles map in cmd/atlas-mcp/docsgen/main.go) — trigger
           # ONLY the narrow generate-docs-embed job below. A docs-only PR never

@@ -1,0 +1,92 @@
+name: Go Member CI
+
+# 2026-12-19：go-member 併入 atlas monorepo 後，workflow 搬到根 .github/workflows，
+# 所有指令以 go-member/ 為 working-directory 執行（保留原本自架 Mac Mini runner 與
+# make ci-full 流程；僅在 go-member/** 變更時觸發）。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'go-member/**'
+      - '.github/workflows/go-member-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'go-member/**'
+      - '.github/workflows/go-member-ci.yml'
+
+concurrency:
+  group: go-member-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: go-member
+
+# 2026-09-22：改為自架 runner（Mac Mini）。
+# 原因：GitHub 帳務問題導致 GitHub-hosted runner（ubuntu-latest）無法啟動
+# （"recent account payments have failed or your spending limit needs to be increased"），
+# 所有 job 在數秒內失敗。改用 Mac Mini 上的 self-hosted runner（label: macmini）。
+#
+# 與舊版的差異：
+#   - 移除 GitHub Actions `services:`（postgres/redis）→ 改由 repo 自己的
+#     `make ci-full`（scripts/ci-full.sh）偵測並使用 Mac Mini 上既有的
+#     Postgres(:5432) / Redis(:6379)，做法與開發者本機完全一致。
+#   - SMOKE_PORT=8094：Mac Mini 上已有 go-member 常駐在 8093，錯開避免衝突。
+#   - PATH 需含 /opt/homebrew/bin（node/npm/psql/pg_isready/redis-cli 都在那裡）。
+
+jobs:
+  ci:
+    name: typecheck + test + build + smoke (self-hosted macOS)
+    runs-on: [self-hosted, macmini]
+    # 2026-09-22：修掉 setup-node cache 後整個 job 約 1 分鐘，15 分鐘上限
+    # 足夠吸收冷啟動（npm cache 全空時要重新下載 408 packages），
+    # 又能讓「又卡住」的情況在 15 分內失敗，而不是燒滿 30 分。
+    timeout-minutes: 15
+
+    env:
+      PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+      SMOKE_PORT: "8094"
+      NODE_ENV: test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ⚠️ 不要加回 `cache: "npm"`（2026-09-22 實測結論，見下方說明）。
+      #
+      # 2026-09-22 診斷：actions/setup-node@v4 的 `cache: npm` 會把整個
+      # ~/.npm 打包成單一 cache archive 走 GitHub Actions cache service。
+      # 本專案的 ~/.npm 有 904,175,721 bytes (≈862 MiB)，而 Mac Mini 對
+      # cache service 的吞吐只有 ~0.8 MB/s：
+      #     Setup Node.js 22  → 1107s（且最後 "Failed to restore:
+      #                          Server failed to authenticate the request"
+      #                          整個 restore 失敗，等於白等）
+      #     Post Setup Node…  →  474–599s（上傳同樣 904MB）
+      # 也就是說 19 分鐘的 job 裡，有 ~16–19 分鐘花在這個 cache 上。
+      #
+      # 依賴其實本來就「有重用」：self-hosted runner 以固定使用者執行，
+      # HOME=/Users/kaecer → npm cache 落在持久的 /Users/kaecer/.npm，
+      # `npm ci` 只花 3–4 秒（408 packages）。再疊一層 GitHub cache 是純浪費。
+      #
+      # 正確性：`npm ci` 仍然每次依 package-lock.json 重裝，lockfile 一改就是
+      # 全新安裝，不受任何快取影響（本 workflow 不引入 node_modules 快取）。
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        # --prefer-offline：能用主機上持久的 ~/.npm cache 就用，缺的才上網
+        # --no-audit / --fund=false：省掉與 registry 的額外往返（CI 不看 audit 報告）
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Full CI (SSOT drift + typecheck + lint + test + build + smoke)
+        # 印出這步的實際秒數到 job annotation，方便日後一眼看出是否又退化
+        # （2026-09-22 修 cache 前後：同一份工作 ~42s vs 整個 job 1139s）
+        run: |
+          CI_START=$(date +%s)
+          make ci-full
+          CI_SECS=$(( $(date +%s) - CI_START ))
+          echo "::notice title=ci-full duration::${CI_SECS}s"
