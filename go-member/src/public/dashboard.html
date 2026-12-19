@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>會員中心｜ATLAS-GO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/public/styles.css?v=202608221825">
+  <style>
+    /* Dashboard 專用:tabs + stat cards(保留 oklch/gold 風格) */
+    .dashboard-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      padding: 8px;
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+    }
+    .dashboard-nav .nav-logo {
+      font-family: "Noto Serif TC", serif;
+      font-weight: 900;
+      font-size: 18px;
+      background: var(--color-gold-gradient, linear-gradient(135deg,#c9a84c,#f3d57a,#a07a2c));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      padding: 6px 14px;
+      margin-right: 8px;
+    }
+    .dashboard-nav img.brand-logo {
+      height: 32px;
+      width: auto;
+      margin-right: 4px;
+      border-radius: 6px;
+    }
+    .dashboard-tab {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-muted-foreground, #98a4b8);
+      cursor: pointer;
+      transition: all .15s;
+      user-select: none;
+      background: transparent;
+      border: none;
+    }
+    .dashboard-tab:hover { color: var(--color-foreground, #e8eef5); background: rgba(201,168,76,.06); }
+    .dashboard-tab.active { color: var(--color-gold, #c9a84c); background: rgba(201,168,76,.12); font-weight: 600; }
+    .dashboard-nav .nav-user {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--color-muted-foreground, #98a4b8);
+      padding: 0 12px;
+    }
+    .dashboard-nav .nav-user a {
+      color: var(--color-muted-foreground, #98a4b8);
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      transition: all .15s;
+    }
+    .dashboard-nav .nav-user a:hover { color: var(--color-foreground, #e8eef5); background: rgba(201,168,76,.08); }
+    .dashboard-nav .nav-user a.admin-link { color: var(--color-gold, #c9a84c); font-weight: 600; }
+
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    .stat-card {
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 12px;
+      padding: 18px 20px;
+      backdrop-filter: blur(8px);
+    }
+    .stat-card .stat-label {
+      font-size: 13px;
+      color: var(--color-muted-foreground, #98a4b8);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stat-card .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      font-family: "Noto Serif TC", serif;
+      background: var(--color-gold-gradient, linear-gradient(135deg,#c9a84c,#f3d57a,#a07a2c));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      line-height: 1.2;
+    }
+    .stat-card .stat-meta { font-size: 12px; color: var(--color-muted-foreground, #98a4b8); margin-top: 6px; }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(201,168,76,.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-bar > div {
+      height: 100%;
+      background: linear-gradient(90deg,#c9a84c,#f3d57a);
+      transition: width .3s;
+    }
+
+    .announce-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .announce-row .icon-badge {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      background: rgba(201,168,76,.12);
+      color: var(--color-gold, #c9a84c);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700;
+    }
+    .announce-row .text { flex: 1; }
+    .announce-row .text strong { display: block; font-size: 14px; margin-bottom: 2px; }
+    .announce-row .text span { font-size: 12px; color: var(--color-muted-foreground, #98a4b8); }
+
+    .section-title {
+      font-family: "Noto Serif TC", serif;
+      font-size: 18px;
+      font-weight: 700;
+      margin: 28px 0 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title .info-icon {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 1px solid var(--color-muted-foreground, #98a4b8);
+      color: var(--color-muted-foreground, #98a4b8);
+      font-size: 11px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    .token-box {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--color-input-bg, rgba(8,16,32,.8));
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 8px;
+      color: var(--color-foreground, #e8eef5);
+      font-family: ui-monospace, "SF Mono", monospace;
+      font-size: 12px;
+      word-break: break-all;
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .api-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+    .api-table th {
+      text-align: left;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--color-muted-foreground, #98a4b8);
+      border-bottom: 1px solid var(--color-border, rgba(201,168,76,.18));
+      font-weight: 600;
+    }
+    .api-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(201,168,76,.06);
+      color: var(--color-foreground, #e8eef5);
+    }
+    .api-table .mono { font-family: ui-monospace, "SF Mono", monospace; font-size: 12px; }
+    .api-table .row-actions { display: flex; gap: 6px; }
+    .api-table .row-actions button {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      background: rgba(201,168,76,.08);
+      color: var(--color-gold, #c9a84c);
+      border: 1px solid rgba(201,168,76,.2);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .api-table .row-actions button:hover { background: rgba(201,168,76,.16); }
+    .api-table .row-actions button.danger { color: #b5423a; border-color: rgba(181,66,58,.3); background: rgba(181,66,58,.08); }
+
+    .permission-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 640px) { .permission-grid { grid-template-columns: 1fr; } }
+    .perm-col h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--color-foreground, #e8eef5);
+      margin-bottom: 8px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .perm-col ul { list-style: none; padding: 0; margin: 0; }
+    .perm-col li {
+      font-size: 13px;
+      padding: 6px 0;
+      color: var(--color-muted-foreground, #98a4b8);
+      border-bottom: 1px solid rgba(201,168,76,.06);
+    }
+    .perm-col.can li::before { content: "✓ "; color: var(--color-jade, #4a7c6f); font-weight: 700; }
+    .perm-col.cannot li::before { content: "✕ "; color: #b5423a; font-weight: 700; }
+
+    .quota-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    /* 當前等級高亮(與 plan-card.current 同風格) */
+    .quota-row.tier-current {
+      border-color: var(--color-gold, #c9a84c);
+      background: linear-gradient(90deg, rgba(201,168,76,.12), rgba(8,16,32,.55) 45%);
+      box-shadow: 0 0 0 1px rgba(201,168,76,.25), 0 4px 16px rgba(201,168,76,.08);
+    }
+    .quota-row.tier-current .label { color: var(--color-gold, #c9a84c); font-weight: 700; }
+    .tier-badge {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(201,168,76,.15);
+      color: var(--color-gold, #c9a84c);
+      border: 1px solid rgba(201,168,76,.35);
+      vertical-align: middle;
+    }
+    .quota-row .label { font-size: 13px; color: var(--color-muted-foreground, #98a4b8); }
+    .quota-row .value { font-weight: 700; font-size: 15px; text-align: right; }
+    .quota-row .q-label-quota { font-size: 11px; color: var(--color-muted-foreground, #98a4b8); margin-right: 6px; }
+    .quota-row .btn-upgrade-sm {
+      justify-self: end;
+      background: linear-gradient(135deg, #c9a84c, #f3d57a);
+      color: #1a1208;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-upgrade-sm:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .quota-header {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr auto;
+      gap: 12px;
+      padding: 0 18px 6px;
+      font-size: 11px;
+      color: var(--color-muted-foreground, #98a4b8);
+      letter-spacing: 0.08em;
+    }
+
+    .empty-hint {
+      padding: 18px;
+      text-align: center;
+      color: var(--color-muted-foreground, #98a4b8);
+      font-size: 13px;
+      border: 1px dashed var(--color-border, rgba(201,168,76,.2));
+      border-radius: 12px;
+    }
+
+    .badge-pill {
+      display: inline-flex; align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(201,168,76,.15);
+      color: var(--color-gold, #c9a84c);
+    }
+    .badge-pill.locked { background: rgba(181,66,58,.12); color: #b5423a; }
+    .badge-pill.open { background: rgba(74,124,111,.15); color: #4a7c6f; }
+
+    .plan-card { cursor: default; transition: all .15s; }
+    .plan-card.current { border-color: var(--color-gold, #c9a84c); }
+    .btn-upgrade {
+      background: linear-gradient(135deg, #c9a84c, #f3d57a);
+      color: #1a1208;
+      border: none;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-upgrade:hover { filter: brightness(1.1); }
+
+    /* 我要升級 CTA 卡(8th card in console second row) */
+    .upgrade-cta-card { background: linear-gradient(135deg, rgba(201, 168, 76, 0.15), rgba(201, 168, 76, 0.05)); border: 2px solid var(--color-gold, #c9a84c); }
+    .upgrade-cta-card:hover { background: linear-gradient(135deg, rgba(201, 168, 76, 0.25), rgba(201, 168, 76, 0.10)); box-shadow: 0 0 20px rgba(201, 168, 76, 0.3); }
+  </style>
+</head>
+<body>
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-shade-radial" aria-hidden="true"></div>
+
+  <main class="relative min-h-screen flex flex-col">
+    <!-- 頂部 Nav tabs(對應文檔 5 個主題) -->
+    <div class="px-4 sm:px-6 pt-6 max-w-5xl mx-auto w-full">
+      <nav class="dashboard-nav" id="mainNav">
+        <img id="brandLogo" class="brand-logo" src="/public/assets/img/ATlas-GO-default.png" alt="ATLAS-GO" width="120" height="40">
+        <span class="nav-logo">ATLAS-GO 會員中心</span>
+        <button class="dashboard-tab active" data-tab="console">控制台</button>
+        <button class="dashboard-tab" data-tab="membership">會員權益</button>
+        <button class="dashboard-tab" data-tab="vip">升級 VIP Room</button>
+        <button class="dashboard-tab" data-tab="bot">私人 AI 機器人</button>
+        <a class="dashboard-tab" href="https://atlas.goluck.uk/client/home" target="_self">台股觀測</a>
+        <div class="nav-user">
+          <span id="navUserLabel">載入中…</span>
+          <a id="adminEntry" href="/admin" class="admin-link hidden">管理後台</a>
+          <a href="#" id="logoutLink" title="登出">登出</a>
+        </div>
+      </nav>
+    </div>
+
+    <div class="flex-1 px-4 sm:px-6 pb-12 w-full max-w-5xl mx-auto">
+
+      <!-- 登入要求提示 -->
+      <div id="needLogin" class="hidden glass-panel p-10 text-center mt-10">
+        <h1 class="text-2xl font-bold mb-4">請先登入</h1>
+        <p class="text-muted-foreground mb-6">登入後才能查看您的會員資格與訂單。</p>
+        <a href="/login" class="btn-gold inline-block rounded-xl px-6 py-3">前往登入</a>
+      </div>
+
+      <div id="dashboardContent" class="hidden">
+
+        <!-- ====================== Tab 1: 會員權益(membership.md) ====================== -->
+        <section id="tab-membership" class="tab-section">
+          <header class="mt-8 mb-6">
+            <p class="mb-1 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">Membership</p>
+            <h1 class="text-3xl font-black">會員權益</h1>
+          </header>
+
+          <!-- 公告條 -->
+          <div class="announce-row">
+            <div class="icon-badge">★</div>
+            <div class="text">
+              <strong>7 天試用期內享有白銀(基本)全部權益</strong>
+              <span>期滿自動降為一般觀眾;期滿前 3 天 Email 提醒。</span>
+            </div>
+            <button class="btn-ghost-gold rounded-xl px-4 py-2 text-sm" onclick="switchTab('console')">了解諮詢額度</button>
+          </div>
+
+          <!-- 訂閱方案 -->
+          <div class="section-title">訂閱方案</div>
+          <div id="plansGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+          <!-- 公開社群 AI 機器人的諮詢範圍 -->
+          <div class="section-title">→ 公開社群 AI 機器人的諮詢範圍:</div>
+          <div class="permission-grid">
+            <div class="perm-col can glass-panel p-4">
+              <h4>會做的事 ✓</h4>
+              <ul>
+                <li>解釋法人買賣超、融資融券、籌碼面</li>
+                <li>白話解釋今天為什麼漲跌(因果)</li>
+                <li>解釋某策略的歷史表現 / 勝率</li>
+                <li>回答 atlas 工具有什麼、怎麼用</li>
+                <li>提醒觸發模板(如融資餘額破 3500 億)</li>
+                <li>討論事件影響(除權息、ETF 調整、選舉)</li>
+              </ul>
+            </div>
+            <div class="perm-col cannot glass-panel p-4">
+              <h4>不會做的事 ✕</h4>
+              <ul>
+                <li>不會推薦個股買賣時機</li>
+                <li>不會給具體進出場價位</li>
+                <li>不會保證獲利</li>
+                <li>不會做投顧業務(需牌照)</li>
+                <li>不會處理下單 / 券商帳務</li>
+                <li>不會回答非台股 / 非股市問題</li>
+              </ul>
+            </div>
+          </div>
+
+          <p class="text-xs text-muted-foreground mt-4">
+            機器人是輔助思考工具,不是替代思考。詳見 <a href="/docs/consulting-service" class="text-gold-gradient font-semibold">機器人諮詢服務說明</a>。
+          </p>
+
+          <!-- 贊助管理 -->
+          <div class="section-title">贊助管理</div>
+          <div class="glass-panel p-5">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <button class="btn-ghost-gold rounded-xl px-4 py-3 text-sm" onclick="alert('請 Email 至 billing@atlas-go.example.com 申請暫停')">申請暫停(vacation)</button>
+              <button class="btn-ghost-gold rounded-xl px-4 py-3 text-sm" onclick="alert('請 Email 至 billing@atlas-go.example.com 申請停止贊助')">停止贊助</button>
+              <button class="btn-ghost-gold rounded-xl px-4 py-3 text-sm" onclick="alert('請 Email 至 billing@atlas-go.example.com 申請撤回')">撤回贊助款</button>
+            </div>
+            <p class="text-xs text-muted-foreground mt-3">贊助友善政策:首次贊助 7 天內可全額撤回(不問理由);超過 7 天按未使用天數比例撤回。</p>
+          </div>
+        </section>
+
+        <section id="tab-vip" class="tab-section">
+          <header class="mt-8 mb-6">
+            <p class="mb-1 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">VIP Chat Room</p>
+            <h1 class="text-3xl font-black">升級 VIP Room</h1>
+            <p class="text-muted-foreground text-sm mt-1">黃金(含)以上會員專屬的<b>個人專屬房（一人一房）</b>；房間邀請由系統寄送至你的 Email／Telegram 私訊。</p>
+          </header>
+
+          <!-- 適用對象卡 -->
+          <div class="stat-card mb-5">
+            <div class="stat-label">適用對象</div>
+            <div class="stat-value" id="vipEligibility" style="font-size:22px;">—</div>
+            <div class="stat-meta" id="vipEligibilityMeta"></div>
+          </div>
+
+          <!-- 功能摘要 -->
+          <div class="section-title">核心功能</div>
+          <div class="permission-grid">
+            <div class="perm-col can glass-panel p-4">
+              <h4>獨立空間</h4>
+              <ul>
+                <li>只有你 + 你的專屬機器人</li>
+                <li>金級 90 天 / 尊榮 永久 對話歷史保留</li>
+                <li>不受群組噪音干擾</li>
+                <li>隨時下載對話紀錄(JSON / MD)</li>
+              </ul>
+            </div>
+            <div class="perm-col can glass-panel p-4">
+              <h4>個人專屬 bot</h4>
+              <ul>
+                <li>記住對話脈絡(同一聊天室)</li>
+                <li>記住持倉關注股</li>
+                <li>尊榮:可自訂 persona(語氣 / 知識深度)</li>
+                <li>尊榮:跨對話永久記憶</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="section-title">尊榮限定</div>
+          <div class="glass-panel p-5">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <strong class="text-gold-gradient">邀請朋友</strong>
+                <p class="text-xs text-muted-foreground mt-1">最多 5 位同 tier 會員進入聊天室</p>
+              </div>
+              <div>
+                <strong class="text-gold-gradient">Webhook</strong>
+                <p class="text-xs text-muted-foreground mt-1">對話 / 觸發可推送到外部系統</p>
+              </div>
+              <div>
+                <strong class="text-gold-gradient">自訂 persona</strong>
+                <p class="text-xs text-muted-foreground mt-1">語氣 / 知識深度 / 回答格式</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="vipCta" class="mt-6">
+            <!-- 動態:已開通顯示連結;未開通顯示升級 -->
+          </div>
+
+          <p class="text-xs text-muted-foreground mt-4">詳見 <a href="/docs/vip-room" class="text-gold-gradient font-semibold">VIP 聊天室使用規範</a>。</p>
+        </section>
+
+        <!-- ====================== Tab 4: 自架整合(private-bot.md) ====================== -->
+        <section id="tab-bot" class="tab-section">
+          <header class="mt-8 mb-6">
+            <p class="mb-1 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">Private AI Bot</p>
+            <h1 class="text-3xl font-black">私人 AI 機器人</h1>
+            <p class="text-muted-foreground text-sm mt-1">尊榮專屬 — 把 110+ atlas-mcp 工具整合進你自己的 bot / agent / 應用。</p>
+          </header>
+
+          <!-- 適用對象 + 尊榮 CTA(非尊榮看見 locked) -->
+          <div id="botLockedArea">
+            <div class="stat-card mb-5">
+              <div class="stat-label">適用對象</div>
+              <div class="stat-value" id="botEligibility" style="font-size:22px;">需尊榮</div>
+              <div class="stat-meta" id="botEligibilityMeta">升級到尊榮以解鎖私人 AI 機器人 + atlas-mcp token</div>
+            </div>
+            <div class="glass-panel p-8 text-center">
+              <div class="text-5xl mb-3">🔒</div>
+              <h3 class="text-xl font-bold mb-2">私人 AI 機器人為尊榮限定功能</h3>
+              <p class="text-sm text-muted-foreground mb-5">升級尊榮後,系統會自動產生 atlas-mcp token,並解鎖 Claude Desktop / OpenClaw / Hermes 整合指引與常用工具列表。</p>
+              <button class="btn-upgrade-sm" style="padding:10px 28px;" onclick="location.href='/checkout?tier=platinum&cycle=quarterly'">升級</button>
+            </div>
+          </div>
+
+          <!-- 尊榮已開通:顯示 atlas-mcp token + 整合指引 + 工具列表 -->
+          <div id="botUnlockedArea" class="hidden">
+            <div class="stat-card mb-5">
+              <div class="stat-label">atlas-mcp token</div>
+              <div class="stat-value" id="botEligibilityOpen" style="font-size:22px; color: var(--color-jade, #4a7c6f);">已開通</div>
+              <div class="stat-meta">尊榮會員專屬 token</div>
+            </div>
+
+            <!-- atlas-mcp token(從控制台搬過來) -->
+            <div class="section-title">atlas-mcp API Token</div>
+            <div class="glass-panel p-5">
+              <p class="text-sm text-muted-foreground mb-3">此 token 等同您的密碼,請妥善保管(不要 commit 到 Git,不要分享他人)。</p>
+              <div class="flex items-center gap-2 mb-3 flex-wrap">
+                <span class="badge-pill" id="botKeyTier">tier: platinum</span>
+                <button id="btnRefreshKey" class="btn-ghost-gold rounded-xl px-3 py-2 text-xs">重新整理 Token</button>
+                <button id="btnCopyKey" class="btn-ghost-gold rounded-xl px-3 py-2 text-xs">複製 Token</button>
+              </div>
+              <textarea id="botKeyBox" readonly class="token-box" rows="3" onclick="this.select()"></textarea>
+              <div class="mt-3 text-xs text-muted-foreground">完整端點: <code class="text-foreground">https://atlas.goluck.uk/client/mcp</code></div>
+            </div>
+
+            <!-- atlas-mcp 整合內容(從 https://atlas.goluck.uk/client/mcp 搬過來) -->
+            <div class="section-title">atlas-mcp 整合方式</div>
+            <p class="text-sm text-muted-foreground mb-4">atlas-mcp 提供 110+ 工具讓外部 AI 直接查詢市場狀態、策略訊號與風險評估。</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+              <div class="glass-panel p-4">
+                <h4 class="font-bold text-gold-gradient mb-2">Claude Desktop</h4>
+                <p class="text-xs text-muted-foreground mb-2">編輯 <code>claude_desktop_config.json</code>:</p>
+                <pre class="text-xs bg-black/40 p-2 rounded overflow-x-auto"><code>{
+  "mcpServers": {
+    "atlas-mcp": {
+      "command": "/path/to/atlas-mcp",
+      "env": {
+        "ATLAS_API_TOKEN": "your-token"
+      }
+    }
+  }
+}</code></pre>
+              </div>
+              <div class="glass-panel p-4">
+                <h4 class="font-bold text-gold-gradient mb-2">OpenClaw / Hermes</h4>
+                <p class="text-xs text-muted-foreground mb-2">編輯 <code>~/.openclaw/mcp.json</code>:</p>
+                <pre class="text-xs bg-black/40 p-2 rounded overflow-x-auto"><code>{
+  "atlas-mcp": {
+    "type": "stdio",
+    "command": "/path/to/atlas-mcp",
+    "env": { "ATLAS_API_TOKEN": "your-token" }
+  }
+}</code></pre>
+              </div>
+              <div class="glass-panel p-4">
+                <h4 class="font-bold text-gold-gradient mb-2">OpenCode CLI</h4>
+                <p class="text-xs text-muted-foreground mb-2">在 <code>.opencode/opencode.json</code> 新增:</p>
+                <pre class="text-xs bg-black/40 p-2 rounded overflow-x-auto"><code>{
+  "name": "atlas-mcp",
+  "command": "/path/to/atlas-mcp"
+}</code></pre>
+              </div>
+            </div>
+
+            <!-- 常用工具 -->
+            <div class="section-title">常用工具</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+              <div class="glass-panel p-4">
+                <div class="flex items-center justify-between mb-1">
+                  <strong class="font-mono text-sm">mcp_quickstart</strong>
+                  <span class="badge-pill">市場總覽</span>
+                </div>
+                <p class="text-xs text-muted-foreground">一站式開機摘要:macro、策略、風險、事件</p>
+              </div>
+              <div class="glass-panel p-4">
+                <div class="flex items-center justify-between mb-1">
+                  <strong class="font-mono text-sm">capital_flow_daily</strong>
+                  <span class="badge-pill">資金流向</span>
+                </div>
+                <p class="text-xs text-muted-foreground">七大勢力 Z-score 分解 + 共振強度</p>
+              </div>
+              <div class="glass-panel p-4">
+                <div class="flex items-center justify-between mb-1">
+                  <strong class="font-mono text-sm">event_flow_prediction</strong>
+                  <span class="badge-pill">事件預測</span>
+                </div>
+                <p class="text-xs text-muted-foreground">未來 5 天事件驅動資金流預測</p>
+              </div>
+              <div class="glass-panel p-4">
+                <div class="flex items-center justify-between mb-1">
+                  <strong class="font-mono text-sm">strategy_ranker</strong>
+                  <span class="badge-pill">策略排名</span>
+                </div>
+                <p class="text-xs text-muted-foreground">5 策略歷史績效排名</p>
+              </div>
+            </div>
+
+            <!-- 預設 Prompt 模板 -->
+            <div class="section-title">預設 Prompt 模板</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+              <div class="glass-panel p-3"><strong class="font-mono text-sm text-gold-gradient">taiwan_quick_look</strong><p class="text-xs text-muted-foreground mt-1">台股今日快覽</p></div>
+              <div class="glass-panel p-3"><strong class="font-mono text-sm text-gold-gradient">strategy_advice</strong><p class="text-xs text-muted-foreground mt-1">策略建議</p></div>
+              <div class="glass-panel p-3"><strong class="font-mono text-sm text-gold-gradient">stock_health_check</strong><p class="text-xs text-muted-foreground mt-1">持股健檢(輸入股票代號)</p></div>
+              <div class="glass-panel p-3"><strong class="font-mono text-sm text-gold-gradient">daily_market_briefing</strong><p class="text-xs text-muted-foreground mt-1">每日市場簡報</p></div>
+              <div class="glass-panel p-3"><strong class="font-mono text-sm text-gold-gradient">risk_check</strong><p class="text-xs text-muted-foreground mt-1">投資組合風險</p></div>
+              <div class="glass-panel p-3"><strong class="font-mono text-sm text-gold-gradient">regime_interpretation</strong><p class="text-xs text-muted-foreground mt-1">盤勢解讀</p></div>
+            </div>
+
+            <p class="text-xs text-muted-foreground mt-4">更多工具與詳細 schema,見 <a href="https://atlas.goluck.uk/client/mcp" target="_blank" class="text-gold-gradient font-semibold">atlas.goluck.uk/client/mcp</a>。</p>
+          </div>
+        </section>
+
+        <section id="tab-console" class="tab-section active">
+          <header class="mt-8 mb-6">
+            <p class="mb-1 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">Console</p>
+            <h1 id="userGreeting" class="text-3xl font-black">會員中心</h1>
+            <p id="userEmail" class="text-muted-foreground text-sm mt-1"></p>
+          </header>
+
+          <!-- 4 個 stat cards:目前等級 / 到期日 / 試用期 / 權限 -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+            <div class="stat-card">
+              <div class="stat-label">目前等級</div>
+              <div class="stat-value" id="statTier">—</div>
+              <div class="stat-meta" id="statTierMeta"></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">到期日</div>
+              <div class="stat-value" id="statExpiry" style="font-size:20px;">—</div>
+              <div class="stat-meta" id="statExpiryMeta"></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">試用期</div>
+              <div class="stat-value" id="statTrial" style="font-size:20px;">—</div>
+              <div class="stat-meta" id="statTrialMeta"></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">權限</div>
+              <div class="stat-value" id="statPermCount" style="font-size:20px;">—</div>
+              <div class="stat-meta" id="statPermMeta"></div>
+            </div>
+          </div>
+
+          <!-- 機器人諮詢 stat cards:今日用量 / 每日額度 / 下次重置 + 我要升級 CTA -->
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-5">
+            <div class="stat-card">
+              <div class="stat-label">今日用量<span class="info-icon" title="當日已使用次數">i</span></div>
+              <div class="stat-value" id="consultToday" style="font-size:22px;">—</div>
+              <div class="progress-bar"><div id="consultBar" style="width:0%"></div></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">每日額度<span class="info-icon" title="依等級分配">i</span></div>
+              <div class="stat-value" id="consultQuota" style="font-size:22px;">—</div>
+              <div class="stat-meta" id="consultQuotaMeta"></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">下次重置</div>
+              <div class="stat-value" id="consultReset" style="font-size:18px;">—</div>
+            </div>
+            <button class="stat-card upgrade-cta-card flex flex-col items-center justify-center text-center p-6 cursor-pointer transition-all hover:scale-105"
+              onclick="switchTab('membership')"
+              style="background: linear-gradient(135deg, rgba(201, 168, 76, 0.15), rgba(201, 168, 76, 0.05)); border-color: var(--color-gold, #c9a84c); border-width: 2px;">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--color-gold, #c9a84c);" aria-hidden="true">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                <polyline points="17 6 23 6 23 12"></polyline>
+              </svg>
+              <div class="font-bold text-lg mt-2" style="color: var(--color-gold, #c9a84c);">我要升級</div>
+              <div class="text-xs text-muted-foreground mt-1">解鎖更多權益</div>
+            </button>
+          </div>
+
+          <!-- 社群 QR Code (新用戶先加入再決定升級) -->
+          <div class="section-title">加入社群</div>
+          <p class="text-sm text-muted-foreground mb-4">新用戶先加入社群再決定升級方案。Discord / Telegram 適合深度交流,LINE@ 適合客服與新手手把手教學。</p>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+
+            <!-- Discord -->
+            <div class="glass-panel p-5 flex flex-col items-center text-center">
+              <img src="/public/assets/qr/qr-discord.png?v=20260922" alt="Discord QR Code" width="180" height="180" class="rounded-lg" />
+              <h4 class="font-bold text-gold-gradient mt-4 mb-2">Discord 公開社群</h4>
+              <p class="text-xs text-muted-foreground mb-3">兩個用戶可以直接諮詢、學習的群</p>
+              <a href="https://discord.gg/5aUxvbx5A" target="_blank" rel="noopener" class="text-sm text-primary hover:underline break-all">https://discord.gg/5aUxvbx5A</a>
+              <div class="text-xs text-muted-foreground mt-3 space-y-1">
+                <div>📱 <a href="https://apps.apple.com/app/discord/id985746746" target="_blank" rel="noopener" class="hover:underline">iOS</a> · <a href="https://play.google.com/store/apps/details?id=com.discord" target="_blank" rel="noopener" class="hover:underline">Android</a></div>
+                <div>💡 學習型社群, 討論與教學</div>
+              </div>
+              <a href="/dashboard" class="text-xs text-gold-gradient font-semibold mt-3 hover:underline">詳見更多 → 會員權益</a>
+            </div>
+
+            <!-- Telegram -->
+            <div class="glass-panel p-5 flex flex-col items-center text-center">
+              <img src="/public/assets/qr/qr-telegram.png?v=20260922" alt="Telegram QR Code" width="180" height="180" class="rounded-lg" />
+              <!-- 2026-09-22：依業主定案的層級模型改寫。
+                   共用群組（多人一房）只屬於「一般會員(唯讀)／白銀(可發言)」＝ 開放社群；
+                   黃金 = 一人一房（專屬房邀請由系統寄送）；尊榮 = 自架機器人（只管 atlas-mcp token）。
+                   -->
+              <h4 class="font-bold text-gold-gradient mt-4 mb-2">Telegram 開放社群</h4>
+              <p class="text-xs text-muted-foreground mb-3">一般會員可閱讀 · 白銀（含）以上可發問</p>
+              <a href="https://t.me/+3ATXgwBLKvplYzE9" target="_blank" rel="noopener" class="text-sm text-primary hover:underline break-all">https://t.me/+3ATXgwBLKvplYzE9</a>
+              <div class="text-xs text-muted-foreground mt-3 space-y-1">
+                <div>📱 <a href="https://apps.apple.com/app/telegram-messenger/id686449807" target="_blank" rel="noopener" class="hover:underline">iOS</a> · <a href="https://play.google.com/store/apps/details?id=org.telegram.messenger" target="_blank" rel="noopener" class="hover:underline">Android</a></div>
+                <div>💡 黃金以上為<b>個人專屬房（一人一房）</b>，邀請由系統寄送至你的 Email／Telegram 私訊，不需點公開連結</div>
+              </div>
+              <a href="/dashboard" class="text-xs text-gold-gradient font-semibold mt-3 hover:underline">詳見更多 → 會員權益</a>
+            </div>
+
+            <!-- LINE@ -->
+            <div class="glass-panel p-5 flex flex-col items-center text-center">
+              <img src="/public/assets/qr/qr-line.png?v=20260922" alt="LINE@ QR Code" width="180" height="180" class="rounded-lg" />
+              <h4 class="font-bold text-gold-gradient mt-4 mb-2">LINE@ 官方帳號</h4>
+              <p class="text-xs text-muted-foreground mb-3">客服與新手手把手教學</p>
+              <a href="https://lin.ee/Q1krK6v" target="_blank" rel="noopener" class="text-sm text-primary hover:underline break-all">https://lin.ee/Q1krK6v</a>
+              <div class="text-xs text-muted-foreground mt-3 space-y-1">
+                <div>📱 <a href="https://apps.apple.com/app/line/id443904275" target="_blank" rel="noopener" class="hover:underline">iOS</a> · <a href="https://play.google.com/store/apps/details?id=jp.naver.line.android" target="_blank" rel="noopener" class="hover:underline">Android</a></div>
+                <div>💡 適合無法用 D/T 的用戶, 客服問題, 一步一步教下載 Discord/Telegram</div>
+              </div>
+              <a href="/dashboard" class="text-xs text-gold-gradient font-semibold mt-3 hover:underline">詳見更多 → 會員權益</a>
+            </div>
+
+          </div>
+
+          <!-- 各等級額度對照表(帶升級 CTA) -->
+          <div class="section-title">各等級額度</div>
+          <div class="quota-header"><span>方案</span><span style="text-align:right;">每日幾次</span><span></span></div>
+          <div id="quotaList">
+            <div class="quota-row" data-tier="free"><span class="label">一般觀眾(free)</span><span class="value">無諮詢</span></div>
+            <div class="quota-row" data-tier="basic"><span class="label">白銀(basic)</span><span class="value"><span class="q-label-quota">每日幾次</span>50 / 日</span><button class="btn-upgrade-sm" data-upgrade="basic">升級</button></div>
+            <div class="quota-row" data-tier="pro"><span class="label">黃金(pro)</span><span class="value"><span class="q-label-quota">每日幾次</span>200 / 日</span><button class="btn-upgrade-sm" data-upgrade="pro">升級</button></div>
+            <div class="quota-row" data-tier="platinum"><span class="label">尊榮(platinum)</span><span class="value"><span class="q-label-quota">每日幾次</span>無限</span><button class="btn-upgrade-sm" data-upgrade="platinum">升級</button></div>
+          </div>
+
+          <!-- 訂單歷史 -->
+          <div class="section-title">訂單歷史</div>
+          <div class="glass-panel p-5">
+            <div id="ordersList" class="space-y-2"></div>
+          </div>
+
+
+
+          <!-- VIP 升級 CTA(動態:已開通顯示連結,未開通顯示升級) -->
+          <div id="vipCtaConsole" class="mt-6"></div>
+        </section>
+
+        <!-- ====================== Tab 2: 會員權益(membership.md) ====================== -->
+
+        <!-- ====================== Tab 5: 控制台(API Keys 列表 + 用量) ====================== -->
+        
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ===== 工具 =====
+    // 審計 S1-8:login 跳轉可能帶 ?token= 或 #token=,先取進 localStorage 再清掉 URL
+    (function () {
+      try {
+        const qs = new URLSearchParams(window.location.search);
+        const t = qs.get("token");
+        if (t && t.length > 20) {
+          localStorage.setItem("go_member_token", t);
+          const refresh = qs.get("refresh");
+          if (refresh) localStorage.setItem("go_member_refresh", refresh);
+          // 清除 URL 中的 token(避免進瀏覽器歷史/Referer/伺服器日誌)
+          history.replaceState(null, "", window.location.pathname + window.location.search.replace(/[?&](token|refresh)=[^&]*/g, "").replace(/^&/, "?"));
+        }
+      } catch (_) {}
+    })();
+
+    const token = localStorage.getItem("go_member_token") || "";
+    let refreshTokenValue = localStorage.getItem("go_member_refresh") || "";
+    let jwtPayload = null;
+    let currentTier = "free";
+    let isPlatinum = false;
+
+    // 解析 JWT
+    try {
+      const part = token.split('.')[1];
+      jwtPayload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+      currentTier = jwtPayload.tier || "free";
+      isPlatinum = currentTier === "platinum";
+    } catch (_) {}
+
+    const api = (url, opts) => fetch(url, {
+      ...opts,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        ...(opts?.headers || {}),
+      },
+    });
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.dashboard-tab[data-tab]').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tabId);
+      });
+      document.querySelectorAll('.tab-section').forEach(s => {
+        s.classList.toggle('active', s.id === 'tab-' + tabId);
+      });
+      if (location.hash !== '#' + tabId) location.hash = tabId;
+    }
+
+    function tierMeta(t) {
+      return ({ free: "一般觀眾", basic: "白銀(基本)", pro: "黃金(進階)", platinum: "尊榮" })[t] || t;
+    }
+
+    function quotaForTier(t) {
+      return ({ free: "無諮詢", basic: "50 / 日", pro: "200 / 日", platinum: "無限" })[t] || "—";
+    }
+
+    function todayUsage() {
+      return parseInt(localStorage.getItem("go_member_consult_used") || "0", 10) || 0;
+    }
+
+    function nextResetTime() {
+      const now = new Date();
+      const tomorrow = new Date(now);
+      tomorrow.setHours(24, 0, 0, 0);
+      const ms = tomorrow - now;
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      return `約 ${h}h ${m}m 後重置`;
+    }
+
+    function renderAfterLogin(data) {
+      document.getElementById("needLogin").classList.add("hidden");
+      document.getElementById("dashboardContent").classList.remove("hidden");
+
+      const u = data.user;
+      const m = data.membership;
+      const expired = m.status === "expired";
+      const tierNow = m.tier;
+      const isPlat = tierNow === "platinum";
+
+      // nav user
+      document.getElementById("navUserLabel").textContent =
+        (u.displayName || u.email || "會員") + " · " + tierMeta(tierNow);
+
+      // admin 入口
+      try {
+        const part = token.split('.')[1];
+        const p = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+        if (p.role === 'admin') document.getElementById('adminEntry').classList.remove('hidden');
+      } catch (_) {}
+
+      // ===== 控制台 Tab(預設)=====
+      document.getElementById("userGreeting").textContent =
+        (u.displayName || u.email || "會員") + " 的會員中心";
+      document.getElementById("userEmail").textContent = u.email;
+
+      // 4 stat cards
+      document.getElementById("statTier").textContent = tierMeta(tierNow);
+      document.getElementById("statTierMeta").textContent = expired ? "已過期 · 降為免費" : "有效中";
+
+      document.getElementById("statExpiry").textContent =
+        m.expiresAt ? new Date(m.expiresAt).toLocaleDateString("zh-TW") : "永久";
+      document.getElementById("statExpiryMeta").textContent = m.expiresAt ? "" : "免費會員無到期日";
+
+      const trialActive = m.trialEndsAt && new Date(m.trialEndsAt) > new Date();
+      if (trialActive) {
+        const days = Math.ceil((new Date(m.trialEndsAt) - new Date()) / 86400000);
+        document.getElementById("statTrial").textContent = `剩 ${days} 天`;
+        document.getElementById("statTrialMeta").textContent = "白銀體驗期內";
+      } else {
+        document.getElementById("statTrial").textContent = "—";
+        document.getElementById("statTrialMeta").textContent = "無試用期";
+      }
+
+      const perms = m.permissions || [];
+      document.getElementById("statPermCount").textContent = perms.length;
+      document.getElementById("statPermMeta").textContent = perms.length === 0 ? "升級解鎖更多" : "項已開通";
+
+      // 諮詢 stat cards(從機器人諮詢 tab 搬來)
+      const quota = quotaForTier(tierNow);
+      document.getElementById("consultQuota").textContent = quota;
+      document.getElementById("consultQuotaMeta").textContent =
+        tierMeta(tierNow) + " · 每日 00:00 UTC+8 重置";
+      const used = todayUsage();
+      const max = quota.startsWith("無限") ? Infinity : (parseInt(quota, 10) || 0);
+      document.getElementById("consultToday").textContent =
+        tierNow === "free" ? "無諮詢" : (max === Infinity ? `${used} / ∞` : `${used} / ${max}`);
+      const pct = tierNow === "free" ? 0 : (max === Infinity ? 0 : Math.min(100, (used / max) * 100));
+      document.getElementById("consultBar").style.width = pct + "%";
+      document.getElementById("consultReset").textContent =
+        tierNow === "free" ? "—" : nextResetTime();
+
+      // 各等級額度「升級」按鈕 — 當前 tier 隱藏 + 標記當前行,其他顯示 + 可點
+      document.querySelectorAll('#quotaList .quota-row').forEach(row => {
+        const t = row.dataset.tier;
+        const isCurrent = (t === tierNow);
+        row.classList.toggle('tier-current', isCurrent);
+        // 標籤加「目前」徽章
+        const label = row.querySelector('.label');
+        if (label) {
+          const badge = row.querySelector('.tier-badge');
+          if (isCurrent && !badge) {
+            label.insertAdjacentHTML('beforeend', ' <span class="tier-badge">目前</span>');
+          } else if (!isCurrent && badge) {
+            badge.remove();
+          }
+        }
+      });
+      document.querySelectorAll('#quotaList .btn-upgrade-sm').forEach(btn => {
+        const t = btn.dataset.upgrade;
+        btn.style.display = (t === tierNow) ? 'none' : 'inline-block';
+        // 綁定點擊 → checkout(修復「升級只有文字/按鈕失效」)
+        btn.onclick = () => checkout(t);
+      });
+
+      // VIP CTA(原 VIP tab 搬來)
+      const vipEligible = !expired && (tierNow === "pro" || tierNow === "platinum");
+      document.getElementById("vipCtaConsole").innerHTML = vipEligible
+        ? '<div class="glass-panel p-5 text-center"><p class="text-sm text-muted-foreground mb-3">您的 VIP 聊天室已建立,連結將透過 Email + Discord / Telegram 通知</p><button class="btn-ghost-gold rounded-xl px-5 py-2 text-sm" disabled style="opacity:0.6;cursor:not-allowed;" title="通知功能即將上線">查看通知</button></div>'
+        : '<div class="glass-panel p-5 text-center"><p class="text-sm text-muted-foreground mb-3">升級到黃金或尊榮,5 分鐘內自動開通獨立 VIP 聊天室</p><button class="btn-upgrade rounded-xl px-5 py-2 text-sm font-semibold" onclick="location.href=\'/dashboard#membership\'">查看升級方案</button></div>';
+
+      // 訂單歷史
+      const CYCLE_NAME = { monthly: "月贊助", quarterly: "季贊助(3 個月)", yearly: "年贊助(10 個月)" };
+      const orders = data.orders || [];
+      document.getElementById("ordersList").innerHTML = orders.length
+        ? orders.map(o => `<div class="flex items-center justify-between border-b border-primary/10 pb-2">
+            <div><strong>${o.tier || ""}</strong> · ${CYCLE_NAME[o.cycle] || o.cycle || "月贊助"} · NT$${o.amount || 0}</div>
+            <div class="text-xs text-muted-foreground">${new Date(o.createdAt).toLocaleDateString("zh-TW")} · ${o.status || "pending"}</div>
+          </div>`).join("")
+        : '<div class="empty-hint">尚無訂單</div>';
+
+      // ===== 會員權益 Tab =====
+      const plansGrid = document.getElementById("plansGrid");
+      plansGrid.innerHTML = (data.plans || []).filter(p => p.tierId !== "free" && p.tierId !== "super_admin").map(p => {
+        const isCurrent = tierNow === p.tierId;
+        return `<div class="glass-panel plan-card p-5 ${isCurrent ? "current" : ""}">
+          <h4 class="font-bold mb-1">${p.displayName || p.name}</h4>
+          <p class="text-2xl font-black mb-2">NT$${p.price}<span class="text-xs font-normal text-muted-foreground">/月</span></p>
+          <p class="text-xs text-muted-foreground mb-4">${p.description || ""}</p>
+          ${isCurrent
+            ? '<span class="badge-pill open">目前方案</span>'
+            : '<button class="btn-upgrade w-full rounded-xl px-3 py-2 text-sm font-semibold" data-upgrade-plan="' + p.tierId + '">升級</button>'}
+        </div>`;
+      }).join("");
+      // plan card upgrade buttons
+      document.querySelectorAll('[data-upgrade-plan]').forEach(b => {
+        b.addEventListener('click', () => checkout(b.dataset.upgradePlan));
+      });
+
+      // ===== 私人 AI 機器人 Tab(尊榮限定)=====
+      if (isPlat) {
+        document.getElementById("botLockedArea").classList.add("hidden");
+        document.getElementById("botUnlockedArea").classList.remove("hidden");
+        document.getElementById("botEligibility").textContent = "已開通";
+        document.getElementById("botEligibilityMeta").textContent = "可取得 atlas-mcp token 並整合進 bot";
+        // atlas-mcp token(目前用 access token 顯示;正式會呼叫 atlas-mcp key API)
+        document.getElementById("botKeyBox").value = token || "(無 token)";
+        document.getElementById("botKeyTier").textContent = "tier: platinum";
+      } else {
+        document.getElementById("botLockedArea").classList.remove("hidden");
+        document.getElementById("botUnlockedArea").classList.add("hidden");
+      }
+    }
+
+    // ===== Token / Key 操作 =====
+    async function refreshAccessToken() {
+      if (!refreshTokenValue) {
+        alert("沒有 refresh token;請重新登入");
+        location.href = "/login";
+        return;
+      }
+      try {
+        const r = await fetch("/api/v1/auth/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken: refreshTokenValue }),
+        });
+        if (!r.ok) throw new Error("refresh 失敗");
+        const data = await r.json();
+        localStorage.setItem("go_member_token", data.accessToken);
+        if (data.refreshToken) localStorage.setItem("go_member_refresh", data.refreshToken);
+        location.reload();
+      } catch (e) {
+        alert("Token 重新整理失敗,請重新登入");
+        location.href = "/login";
+      }
+    }
+
+    async function copyBotKey() {
+      const v = document.getElementById("botKeyBox")?.value;
+      if (!v) return;
+      try {
+        await navigator.clipboard.writeText(v);
+        const btn = document.getElementById("btnCopyKey");
+        const orig = btn.textContent;
+        btn.textContent = "✓ 已複製";
+        setTimeout(() => btn.textContent = orig, 1500);
+      } catch (_) { alert("複製失敗"); }
+    }
+
+    function refreshBotKey() {
+      if (confirm("重新整理 access token?舊 token 將立即失效。")) {
+        refreshAccessToken();
+      }
+    }
+
+    function checkout(tier) {
+      location.href = "/checkout?tier=" + tier + "&cycle=quarterly";
+    }
+
+    function logout() {
+      // 審計 Sprint 3:呼叫後端清 httpOnly refresh cookie + session
+      try { fetch("/api/v1/auth/logout", { method: "POST" }); } catch (_) {}
+      localStorage.removeItem("go_member_token");
+      location.href = "/login";
+    }
+
+    // ===== 初始化 =====
+    async function init() {
+      if (!token) {
+        document.getElementById("needLogin").classList.remove("hidden");
+        return;
+      }
+      try {
+        const res = await api("/api/v1/membership/dashboard");
+        if (!res.ok) {
+          if (res.status === 401) {
+            document.getElementById("needLogin").classList.remove("hidden");
+            return;
+          }
+          throw new Error("載入失敗");
+        }
+        const data = await res.json();
+        renderAfterLogin(data);
+      } catch (e) {
+        console.error(e);
+        document.getElementById("needLogin").classList.remove("hidden");
+      }
+    }
+
+    document.querySelectorAll('.dashboard-tab[data-tab]').forEach(b => {
+      b.addEventListener('click', () => switchTab(b.dataset.tab));
+    });
+    document.getElementById("btnCopyKey").addEventListener("click", copyBotKey);
+    document.getElementById("btnRefreshKey").addEventListener("click", refreshBotKey);
+    document.querySelectorAll('#quotaList .btn-upgrade-sm').forEach(btn => {
+      btn.addEventListener('click', () => checkout(btn.dataset.upgrade));
+    });
+    document.getElementById("logoutLink").addEventListener("click", (e) => {
+      e.preventDefault();
+      logout();
+    });
+
+    function syncTabFromHash() {
+      if (location.hash) {
+        const tab = location.hash.replace('#', '');
+        if (document.getElementById('tab-' + tab)) switchTab(tab);
+      }
+    }
+    syncTabFromHash();
+    window.addEventListener('hashchange', syncTabFromHash);
+
+    init();
+  </script>
+<script>
+  // 品牌 logo:從 active-logo API 拿,失敗 fallback 到 built-in 預設
+  (function () {
+    const img = document.getElementById("brandLogo");
+    if (!img) return;
+    const FALLBACK = "/public/assets/img/ATlas-GO-default.png";
+    img.onerror = function () { img.onerror = null; img.src = FALLBACK; };
+    fetch("/api/v1/brand/active-logo", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no active logo"); return r.json(); })
+      .then(function (data) {
+        if (data && data.url && /^\/public\/uploads\/logos\/[A-Za-z0-9._-]+$/.test(data.url)) {
+          img.src = data.url;
+        } else {
+          img.src = FALLBACK;
+        }
+      })
+      .catch(function () { img.src = FALLBACK; });
+  })();
+</script>
+</body>
+</html>

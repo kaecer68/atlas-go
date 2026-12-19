@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ATLAS-GO 會員中心｜註冊會員</title>
+  <meta name="description" content="註冊 ATLAS-GO 會員,訂閱尊榮方案解鎖 atlas-mcp 台股觀測工具。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/public/styles.css?v=202608221825">
+  <link rel="icon" type="image/png" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230c1322'/%3E%3Ctext x='50' y='68' font-size='60' font-weight='bold' text-anchor='middle' fill='%23c9a84c' font-family='serif'%3EA%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-shade-radial" aria-hidden="true"></div>
+
+  <main class="relative min-h-screen flex items-center justify-center px-4 py-8 sm:py-12">
+    <div class="w-full max-w-2xl">
+
+      <!-- Header -->
+      <header class="text-center mb-10">
+        <img id="brandLogo" class="brand-logo mx-auto mb-4" src="/public/assets/img/ATlas-GO-default.png" alt="ATLAS-GO" width="120" height="40">
+        <!-- 2026-08-24 UI audit P1-9/P3：開頭明示「申請帳號 = 申請 atlas-mcp 接入」
+             消除 login CTA 與落地頁的認知落差；並提供返回登入連結。 -->
+        <a href="/login" class="inline-block mb-3 text-sm text-muted-foreground hover:text-foreground transition-colors focus-ring">← 返回登入</a>
+        <p class="mb-4 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">
+          ATLAS-GO · Membership
+        </p>
+        <h1 class="text-4xl sm:text-6xl font-black leading-[1.1] tracking-tight">
+          註冊 <span class="text-gold-gradient">會員</span>
+        </h1>
+        <p class="mt-6 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-xl mx-auto">
+          註冊 ATLAS-GO 會員帳號。完成註冊後,到會員中心訂閱「尊榮方案」並完成付費,即可開通 atlas-mcp 台股觀測工具與私人 AI 機器人。
+        </p>
+        <div class="lighthouse-rule mt-6"></div>
+      </header>
+
+      <!-- 註冊表單 -->
+      <form id="applyForm" class="glass-panel p-6 sm:p-10 space-y-5" novalidate>
+
+        <!-- Email -->
+        <div>
+          <label for="email" class="block mb-2 text-sm font-medium text-foreground">
+            電子郵件 <span class="text-destructive">*</span>
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            class="input-base"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+            aria-describedby="email-error"
+          >
+          <p id="email-error" class="form-error"></p>
+        </div>
+
+        <!-- Password -->
+        <div>
+          <label for="password" class="block mb-2 text-sm font-medium text-foreground">
+            密碼 <span class="text-destructive">*</span>
+            <span class="text-muted-foreground font-normal text-xs ml-2">(至少 8 字元,含字母與數字)</span>
+          </label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            class="input-base"
+            placeholder="請設定登入密碼"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            aria-describedby="password-hint password-error"
+          >
+          <!-- 2026-08-24 UI audit P2/P3：強度條軌道預設隱藏（輸入密碼才顯示），
+               避免表單中段出現「孤立水平分隔線」誤讀；main 上下留白略縮讓提交鈕
+               更早可見。 -->
+          <div class="pw-strength mt-2" id="pwStrengthTrack" hidden>
+            <div id="passwordStrengthBar" class="pw-strength__fill"></div>
+          </div>
+          <p id="password-hint" class="text-xs text-muted-foreground mt-1.5"></p>
+          <p id="password-error" class="form-error"></p>
+        </div>
+
+        <!-- 顯示名稱(原「姓名」,改名避免要求真實姓名) -->
+        <div>
+          <label for="name" class="block mb-2 text-sm font-medium text-foreground">
+            顯示名稱 <span class="text-destructive">*</span>
+            <span class="text-muted-foreground font-normal text-xs ml-2">(可使用暱稱或別名)</span>
+          </label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            class="input-base"
+            placeholder="您想被稱呼的名字"
+            autocomplete="nickname"
+            maxlength="100"
+            required
+            aria-describedby="name-error"
+          >
+          <p id="name-error" class="form-error"></p>
+        </div>
+
+        <!-- 選填欄位 group: phone + gender -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Phone -->
+          <div>
+            <label for="phone" class="block mb-2 text-sm font-medium text-foreground">
+              行動電話 <span class="text-muted-foreground font-normal text-xs">(選填)</span>
+            </label>
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              class="input-base"
+              placeholder="0912345678"
+              autocomplete="tel"
+              maxlength="20"
+            >
+          </div>
+
+          <!-- Gender -->
+          <div>
+            <label for="gender" class="block mb-2 text-sm font-medium text-foreground">
+              性別 <span class="text-muted-foreground font-normal text-xs">(選填)</span>
+            </label>
+            <select
+              id="gender"
+              name="gender"
+              class="input-base"
+              autocomplete="sex"
+            >
+              <option value="">請選擇</option>
+              <option value="male">男</option>
+              <option value="female">女</option>
+              <option value="other">其他</option>
+              <option value="prefer_not_to_say">不便透露</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 第三方登入(Google / LINE)— 規劃中,敬請期待 -->
+
+        <!-- OAuth 第三方登入(可選) -->
+        <div class="pt-2 space-y-3">
+          <div class="relative">
+            <div class="absolute inset-0 flex items-center">
+              <div class="w-full border-t border-border/60"></div>
+            </div>
+            <div class="relative flex justify-center text-xs">
+              <span class="px-3 bg-card text-muted-foreground">或使用第三方帳號</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <a href="/api/v1/auth/oauth/google?redirect=/apply"
+               class="btn-ghost-gold focus-ring inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              <span>Google 登入</span>
+            </a>
+            <a href="/api/v1/auth/oauth/line?redirect=/apply"
+               class="btn-ghost-gold focus-ring inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.385c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.385c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016a.63.63 0 01-.629.628.62.62 0 01-.503-.252.567.567 0 00-.466-.252.567.567 0 00-.466.252.626.626 0 01-.629.628.628.628 0 01.629-.628c.39 0 .733.165.974.436.246-.27.591-.436.974-.436.348 0 .63.282.63.63v1.752c0 .348-.282.63-.63.63-.348 0-.63-.282-.63-.63V12.88zm-5.69 1.125a.63.63 0 01-.629.628.631.631 0 00-.63.628.631.631 0 00.63.63.63.63 0 00.629-.63V8.108a.63.63 0 011.26 0v3.39c0 .345.282.629.63.629a.628.628 0 01-.629.629.628.628 0 01-.629-.629V8.108a.628.628 0 01.629-.629.628.628 0 01.629.629v2.504a.628.628 0 01-.629.629.628.628 0 01-.629-.629V8.108a.63.63 0 01.629 0v3.39a.63.63 0 01-.629.629zm-3.832.79c0 .348-.282.63-.63.63a.628.628 0 01-.629-.63V9.508a.63.63 0 011.26 0v1.882c0 .348.282.629.63.629.347 0 .628-.281.628-.629V9.508a.63.63 0 01.629 0v1.882c0 .348-.282.63-.629.63a.628.628 0 01-.629-.63V9.508a.628.628 0 01.629-.63.63.63 0 01.629.63v1.882zm-3.148-.504h-1.378v1.125h.755c.349 0 .63.282.63.63 0 .346-.281.629-.63.629H4.751a.63.63 0 01-.629-.629V8.108a.63.63 0 01.629-.629h2.634c.348 0 .629.283.629.63 0 .344-.281.629-.629.629H4.751v1.125h1.378c.349 0 .629.283.629.63 0 .349-.28.629-.629.629M10.492 9.508l-.006.005-1.372-.005a.629.629 0 01-.629-.63.629.629 0 01.629-.629l1.372.004a.63.63 0 01.629.63v3.388a.628.628 0 01-.629.628.628.628 0 01-.629-.628V9.508zM19.495 13.5a.628.628 0 01.629-.628.628.628 0 01.629.628.628.628 0 01-.629.629.628.628 0 01-.629-.629M12 1.5C6.201 1.5 1.5 6.201 1.5 12c0 4.418 2.864 8.166 6.836 9.487.5.09.682-.218.682-.483 0-.237-.009-.866-.013-1.701-2.782.602-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.004.071 1.532 1.029 1.532 1.029.892 1.524 2.341 1.084 2.91.829.091-.685.717-1.671.609-2.591-2.461-3.339-4.825-2.591-3.34-1.13-3.34-2.591z"/>
+              </svg>
+              <span>LINE 登入</span>
+            </a>
+          </div>
+
+          <div class="relative">
+            <div class="absolute inset-0 flex items-center">
+              <div class="w-full border-t border-border/60"></div>
+            </div>
+            <div class="relative flex justify-center text-xs">
+              <span class="px-3 bg-card text-muted-foreground">或填表註冊</span>
+            </div>
+          </div>
+
+          <button type="submit" id="submitBtn" class="btn-gold focus-ring w-full rounded-xl px-5 py-3.5 text-base">
+            <span class="inline-flex items-center justify-center gap-2">
+              <span id="submitText">註冊</span>
+              <span id="submitSpinner" class="spinner" hidden></span>
+            </span>
+          </button>
+          <p class="text-xs text-muted-foreground text-center mt-4">
+            提交後帳號立即啟用,歡迎信將寄到您的 email
+          </p>
+        </div>
+
+        <!-- 全域錯誤(例如 409 email 已存在) -->
+        <div id="formAlert" class="hidden rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert"></div>
+      </form>
+
+      <!-- 成功畫面(預設隱藏) — 預設白名單流程,立即可用 -->
+      <section id="successCard" class="hidden glass-panel p-8 sm:p-12 text-center" aria-live="polite">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 border border-primary/30 text-primary mb-6">
+          <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 13l4 4L19 7"></path>
+          </svg>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-bold mb-3">
+          歡迎加入 <span class="text-gold-gradient">ATLAS-GO</span>
+        </h2>
+        <p class="text-muted-foreground leading-relaxed mb-2">
+          您的帳號已<strong class="text-foreground">立即啟用</strong>,現在就可以登入使用。
+        </p>
+        <p class="text-sm text-muted-foreground mb-6">
+          下一步:登入後到「會員中心 → 訂閱方案」訂閱尊榮方案並完成付費,即可開通 atlas-mcp 接入
+        </p>
+        <a id="goLoginBtn" href="/login"
+           class="btn-gold focus-ring inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-base">
+          <span>立即登入（繼續訂閱流程）</span>
+          <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M13 5l7 7-7 7"></path>
+          </svg>
+        </a>
+        <div class="lighthouse-rule my-6"></div>
+        <p class="text-xs text-muted-foreground">
+          若您有疑問,管理員可隨時在後台調整您的帳號狀態
+        </p>
+      </section>
+
+      <!-- Footer -->
+      <footer class="text-center mt-10 text-xs text-muted-foreground">
+        <p>© ATLAS-GO · go-member IdP</p>
+      </footer>
+    </div>
+  </main>
+
+<script>
+  // 品牌 logo:從 active-logo API 拿,失敗 fallback 到 built-in 預設
+  (function () {
+    const img = document.getElementById("brandLogo");
+    if (!img) return;
+    const FALLBACK = "/public/assets/img/ATlas-GO-default.png";
+    img.onerror = function () { img.onerror = null; img.src = FALLBACK; };
+    fetch("/api/v1/brand/active-logo", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no active logo"); return r.json(); })
+      .then(function (data) {
+        if (data && data.url && /^\/public\/uploads\/logos\/[A-Za-z0-9._-]+$/.test(data.url)) {
+          img.src = data.url;
+        } else {
+          img.src = FALLBACK;
+        }
+      })
+      .catch(function () { img.src = FALLBACK; });
+  })();
+</script>
+  <script src="/public/apply.js"></script>
+</body>
+</html>

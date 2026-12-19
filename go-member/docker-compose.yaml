@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: go-member-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: go_member
+    ports:
+      # 審計 P2-13:只綁本機,不對外暴露 DB
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: go-member-redis
+    command: redis-server --requirepass ${REDIS_PASSWORD:-redispass}
+    ports:
+      # 審計 P2-13:只綁本機 + requirepass(Redis 裸奔可被寫入 rate-limit/配額 key)
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redispass}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: go-member-app
+    ports:
+      - "8093:8093"
+    environment:
+      NODE_ENV: production
+      ENABLE_DEV_MOCKS: "false"
+      PORT: 8093
+      BASE_URL: http://localhost:8093
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/go_member
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redispass}@redis:6379
+      # ⚠️ 不留公開預設值:未設定即啟動失敗(fail closed);HS256 已移除,僅 RS256
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 必填(勿用 repo 內任何範例值)}
+      # RS256 私鑰 PEM 路徑(production 必填;volume 掛載或 secret 注入)
+      JWT_PRIVATE_KEY_PATH: ${JWT_PRIVATE_KEY_PATH:-}
+      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-"Goluck <noreply@goluck.com>"}
+      OAUTH_CLIENTS: ${OAUTH_CLIENTS:-goluck-web:web-secret:http://localhost:3000/callback}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
