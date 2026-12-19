@@ -12,8 +12,8 @@
 - **對應版本**：v0.0.2.0+
 - **語言**：繁體中文（參照全域 `AGENTS.md`）
 - **技術棧**：Go 1.26，**DB**：PostgreSQL 15 + Redis 8
-- **CI 強制**：`gofmt` / `go vet` / `staticcheck` / `golangci-lint` / `gosec`
-- **覆蓋率門檻**：60%
+- **Monorepo 子專案**：`go-member/`（Node/TS 會員微服務，CI 見 `.github/workflows/go-member-*.yml`）、`atlas-index/`（官網靜態頁）；各自獨立建置／部署（改子專案請於目錄內執行或 `make -C go-member ...`），不隨 atlas Go CI 觸發
+- **CI 強制**：`gofmt` / `go vet` / `staticcheck` / `golangci-lint` / `gosec`；覆蓋率門檻 60%
 - **啟動入口**：[`docs/quickstart.md`](docs/quickstart.md)
 - **雙機治理**：production 在 **Mac Mini**（`ssh kmacmini`；對外 `atlas.goluck.uk`）、開發在 MacBook；跨設備規則見 `~/workspace/a2a-dev/docs/governance/雙機治理憲章.md` 與 `~/workspace/a2a-dev/docs/operations/MACMINI-RECOVER.md`；部署前必讀 `~/workspace/a2a-dev/docs/deployment/MACMINI-DEPLOY-RUNBOOK.md`（iMac 已 2026-09-22 退役，`IMAC-*` 文件僅存歷史）
 
