@@ -111,8 +111,13 @@ func finmindMockServer(mode string) *httptest.Server {
 	}))
 }
 
-func newFaultToleranceAggregator(mode string) (*DataAggregator, *httptest.Server) {
-	return newFaultToleranceAggregatorInDir(mode, "data/state")
+func newFaultToleranceAggregator(t *testing.T, mode string) (*DataAggregator, *httptest.Server) {
+	t.Helper()
+	// Every test gets its own quota state dir: the shared package-relative
+	// data/state persisted accumulated calls across repeated local/CI runs and
+	// eventually made no-data tests fail with quota-exhausted. The quota-mode
+	// tests already used t.TempDir() for the same reason.
+	return newFaultToleranceAggregatorInDir(mode, t.TempDir())
 }
 
 // newFaultToleranceAggregatorInDir wires the aggregator against a mock
@@ -139,7 +144,7 @@ func newFaultToleranceAggregatorInDir(mode, stateDir string) (*DataAggregator, *
 // while every other industry had data. A no-data industry must be skipped
 // (warn + Skipped++), the rest must update, and the task must NOT fail.
 func TestAggregateAllIndustriesReport_SingleNoDataIndustrySkipped(t *testing.T) {
-	a, srv := newFaultToleranceAggregator("partial")
+	a, srv := newFaultToleranceAggregator(t, "partial")
 	defer srv.Close()
 
 	report, err := a.AggregateAllIndustriesReport(context.Background())
@@ -185,7 +190,7 @@ func TestAggregateAllIndustriesReport_SingleNoDataIndustrySkipped(t *testing.T) 
 // no-data this round (e.g. pre-publication day), the round reports all-skipped
 // and returns nil — nothing was wrong, there was simply nothing to update.
 func TestAggregateAllIndustriesReport_AllNoDataSkipped(t *testing.T) {
-	a, srv := newFaultToleranceAggregator("all_empty")
+	a, srv := newFaultToleranceAggregator(t, "all_empty")
 	defer srv.Close()
 
 	report, err := a.AggregateAllIndustriesReport(context.Background())
@@ -251,7 +256,7 @@ func TestAggregateIndustry_QuotaErrorNotMaskedAsNoData(t *testing.T) {
 // edge: a genuinely data-less industry keeps kind=no_data so the round can
 // skip it.
 func TestAggregateIndustry_NoDataErrorStillClassifiesNoData(t *testing.T) {
-	a, srv := newFaultToleranceAggregator("partial")
+	a, srv := newFaultToleranceAggregator(t, "partial")
 	defer srv.Close()
 
 	err := a.AggregateIndustry(context.Background(), "empty_industry")
