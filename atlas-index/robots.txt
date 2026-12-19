@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /client/
+Disallow: /admin/
+
+Sitemap: https://atlas.goluck.uk/sitemap.xml

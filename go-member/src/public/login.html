@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登入｜ATLAS-GO 會員中心</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/public/styles.css?v=202608221825">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230c1322'/%3E%3Ctext x='50' y='68' font-size='60' font-weight='bold' text-anchor='middle' fill='%23c9a84c' font-family='serif'%3EA%3C/text%3E%3C/svg%3E">
+  <script>
+    // 審計 S1-8:已登入用戶跳過登入頁,但尊重 ?redirect=(SSO handoff 不被中斷)
+    (function () {
+      function safeRedirect() {
+        try {
+          const raw = new URLSearchParams(window.location.search).get("redirect");
+          if (!raw) return null;
+          const u = new URL(raw, window.location.origin);
+          // 同源路徑 → 回跳;https://atlas.goluck.uk/* → 回跳(atlas 是唯一信任的外部來源)
+          if (u.origin === window.location.origin) {
+            const out = u.pathname + u.search;
+            // 審查回饋(PR-15 Critical 同 class):WHATWG 正規化會把 /..//evil.com
+            // 變 //evil.com = 協定相對 → open redirect,輸出端二次檢查
+            if (!out.startsWith("/") || out.startsWith("//")) return null;
+            return out;
+          }
+          if (u.origin === "https://atlas.goluck.uk" && /^https:\/\//.test(raw)) return raw;
+          return null;
+        } catch (e) { return null; }
+      }
+      try {
+        const token = localStorage.getItem('go_member_token');
+        if (token && token.length > 20) {
+          const parts = token.split('.');
+          if (parts.length === 3) {
+            try {
+              const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+              if (payload.exp && payload.exp * 1000 > Date.now()) {
+                // 審查回饋(PR #24):auto-skip 也要帶上既有 token,否則
+                // /login ↔ /oauth/authorize 無限 302 迴圈
+                const target = new URL(safeRedirect() || '/dashboard', window.location.origin);
+                target.searchParams.set('token', token);
+                window.location.replace(target.toString());
+                return;
+              }
+            } catch (e) { /* invalid JWT, fall through */ }
+          }
+        }
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+</head>
+<body>
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-shade-radial" aria-hidden="true"></div>
+
+  <main class="relative min-h-screen flex flex-col">
+    <nav class="px-4 sm:px-6 py-4 flex items-center justify-end">
+      <!-- 2026-08-24 UI audit P3：移除左上角 logo（卡片上方已有一組），
+           避免同屏兩組品牌 logo -->
+      <a href="/apply" class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors focus-ring">
+        <span>註冊會員</span>
+      </a>
+    </nav>
+
+    <div class="flex-1 flex items-center justify-center px-4 py-8 w-full">
+      <div class="w-full max-w-md">
+        <header class="text-center mb-8">
+          <img id="cardBrandLogo" class="brand-logo card-logo mx-auto mb-5" src="/public/assets/img/ATlas-GO-default.png" alt="ATLAS-GO" width="120" height="40">
+          <p class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">
+            ATLAS-GO · Membership
+          </p>
+          <h1 class="text-3xl sm:text-4xl font-black leading-[1.1] tracking-tight">
+            歡迎回來 <span class="text-gold-gradient">登入</span>
+          </h1>
+          <p class="mt-4 text-sm text-muted-foreground max-w-sm mx-auto">
+            使用您的 email 與密碼登入,或選擇第三方帳號
+          </p>
+        </header>
+
+        <div class="glass-panel p-6 sm:p-8 space-y-5">
+          <div class="grid grid-cols-2 gap-3">
+            <a href="/api/v1/auth/oauth/google" data-oauth-redirect="/apply-success"
+               class="btn-ghost-gold focus-ring inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              <span>Google</span>
+            </a>
+            <a href="/api/v1/auth/oauth/line" data-oauth-redirect="/apply-success"
+               class="btn-ghost-gold focus-ring inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.385c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.385c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016a.63.63 0 01-.629.628.62.62 0 01-.503-.252.567.567 0 00-.466-.252.567.567 0 00-.466.252.626.626 0 01-.629.628.628.628 0 01.629-.628c.39 0 .733.165.974.436.246-.27.591-.436.974-.436.348 0 .63.282.63.63v1.752c0 .348-.282.63-.63.63-.348 0-.63-.282-.63-.63V12.88zm-5.69 1.125a.63.63 0 01-.629.628.631.631 0 00-.63.628.631.631 0 00.63.63.63.63 0 00.629-.63V8.108a.63.63 0 011.26 0v3.39c0 .345.282.629.63.629a.628.628 0 01-.629.629.628.628 0 01-.629-.629V8.108a.628.628 0 01.629-.629.628.628 0 01.629.629v2.504a.628.628 0 01-.629.629.628.628 0 01-.629-.629V8.108a.63.63 0 01.629 0v3.39a.63.63 0 01-.629.629zm-3.832.79c0 .348-.282.63-.63.63a.628.628 0 01-.629-.63V9.508a.63.63 0 011.26 0v1.882c0 .348.282.629.63.629.347 0 .628-.281.628-.629V9.508a.63.63 0 01.629 0v1.882c0 .348-.282.63-.629.63a.628.628 0 01-.629-.63V9.508a.628.628 0 01.629-.63.63.63 0 01.629.63v1.882zm-3.148-.504h-1.378v1.125h.755c.349 0 .63.282.63.63 0 .346-.281.629-.63.629H4.751a.63.63 0 01-.629-.629V8.108a.63.63 0 01.629-.629h2.634c.348 0 .629.283.629.63 0 .344-.281.629-.629.629H4.751v1.125h1.378c.349 0 .629.283.629.63 0 .349-.28.629-.629.629M10.492 9.508l-.006.005-1.372-.005a.629.629 0 01-.629-.63.629.629 0 01.629-.629l1.372.004a.63.63 0 01.629.63v3.388a.628.628 0 01-.629.628.628.628 0 01-.629-.628V9.508zM19.495 13.5a.628.628 0 01.629-.628.628.628 0 01.629.628.628.628 0 01-.629.629.628.628 0 01-.629-.629M12 1.5C6.201 1.5 1.5 6.201 1.5 12c0 4.418 2.864 8.166 6.836 9.487.5.09.682-.218.682-.483 0-.237-.009-.866-.013-1.701-2.782.602-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.004.071 1.532 1.029 1.532 1.029.892 1.524 2.341 1.084 2.91.829.091-.685.717-1.671.609-2.591-2.461-3.339-4.825-2.591-3.34-1.13-3.34-2.591z"/>
+              </svg>
+              <span>LINE</span>
+            </a>
+          </div>
+
+          <div class="relative">
+            <div class="absolute inset-0 flex items-center">
+              <div class="w-full border-t border-border/60"></div>
+            </div>
+            <div class="relative flex justify-center text-xs">
+              <span class="px-3 bg-card text-muted-foreground">或用 email 密碼</span>
+            </div>
+          </div>
+
+          <form id="loginForm" method="post" novalidate>
+            <div class="mb-4">
+              <label for="email" class="block mb-2 text-sm font-medium text-foreground">Email</label>
+              <!-- DEV-ONLY: 測試帳號預填,生產環境請移除 value 屬性 -->
+              <!-- autocomplete="username":讓瀏覽器正確配對本站帳密,避免 autofill 其他
+                   localhost 專案存的測試帳號(同 origin:8093 共用密碼管理員清單) -->
+              <input type="email" id="email" name="email" class="input-base" placeholder="you@example.com" autocomplete="username" required>
+              <p id="email-error" class="form-error"></p>
+            </div>
+            <div class="mb-4">
+              <label for="password" class="block mb-2 text-sm font-medium text-foreground">密碼</label>
+              <input type="password" id="password" name="password" class="input-base" placeholder="輸入密碼" autocomplete="current-password" required>
+              <p id="password-error" class="form-error"></p>
+              <div class="mt-2 text-right">
+                <!-- 2026-09-08:忘記密碼改獨立頁(內嵌面板反饋不明顯,違反用戶體驗) -->
+                <a href="/forgot-password" class="text-xs text-muted-foreground hover:text-foreground transition-colors focus-ring">
+                  忘記密碼？
+                </a>
+              </div>
+            </div>
+            <div class="mb-4">
+              <label for="rememberEmail" class="flex items-start gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+                <input type="checkbox" id="rememberEmail" class="w-4 h-4 mt-0.5 cursor-pointer" style="accent-color: var(--gold)">
+                <span>
+                  記住我的帳號與密碼（此裝置上）
+                  <span class="mt-1 block text-xs text-muted-foreground/80">預設記住;帳密只存在此瀏覽器,不會上傳,共用電腦請取消勾選。</span>
+                </span>
+              </label>
+              <button type="button" id="forgetSaved" class="mt-2 text-xs text-muted-foreground hover:text-foreground underline transition-colors focus-ring">
+                清除此裝置記住的帳密
+              </button>
+            </div>
+            <p id="formAlert" class="hidden mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert"></p>
+            <button type="submit" id="submitBtn" class="btn-gold focus-ring w-full rounded-xl px-5 py-3.5 text-base">
+              <span class="inline-flex items-center justify-center gap-2">
+                <span id="submitText">登入</span>
+                <span id="submitSpinner" class="spinner" hidden></span>
+              </span>
+            </button>
+          </form>
+        </div>
+
+        <!-- 2026-09-08:移除底部註冊 CTA(用戶指示;註冊入口保留在頂部導覽) -->
+      </div>
+    </div>
+  </main>
+
+  <!-- 安全網(2026-09-09 事故修正):登入主腳本若因任何原因失效(實際事故:HTML 片段
+       被誤插入 script 區塊內,造成 SyntaxError,於是沒有 submit handler,瀏覽器改走
+       原生表單送出 POST /login,使用者看到「Route POST:/login not found」404 白屏),
+       這裡在 capture 階段攔下原生送出並顯示明確訊息。
+       主腳本註冊 submit handler 後會設 form.dataset.jsReady=1,此後安全網不介入。 -->
+  <script>
+    document.addEventListener("submit", function (e) {
+      var loginForm = document.getElementById("loginForm");
+      if (!loginForm || e.target !== loginForm || loginForm.dataset.jsReady === "1") return;
+      e.preventDefault();
+      var alertEl = document.getElementById("formAlert");
+      if (alertEl) {
+        alertEl.textContent = "登入功能載入失敗,請重新整理頁面(或清除瀏覽器快取)後再試。";
+        alertEl.classList.remove("hidden");
+      }
+    }, true);
+  </script>
+
+  <script>
+    const form = document.getElementById("loginForm");
+    const submitBtn = document.getElementById("submitBtn");
+
+    // ─── 記住帳密(2026-09-09 用戶回饋修正)──────────────────────────────
+    // 舊行為:只記 email,密碼交給瀏覽器密碼管理員 → 結果 autofill 每次帶入
+    // 「很久以前的錯誤預設帳密」,真正登入成功的那組反而沒被記住。
+    // 新行為:
+    //   1) 勾選「記住我的帳號與密碼」→ email + 密碼存 localStorage(僅此裝置)
+    //   2) 進頁面預填,並在瀏覽器 autofill 之後再套用一次(我們記住的值優先)
+    //   3) 登入成功時同步寫入瀏覽器密碼管理員(Credential Management API,可用時),
+    //      讓「這次成功的帳密」取代舊的錯誤預設值
+    //   4) 取消勾選 = 明確拒絕記住(記在 REMEMBER_PREF_KEY),下次不再預填
+    const REMEMBER_EMAIL_KEY = "go_member_remember_email";
+    const REMEMBER_PW_KEY = "go_member_remember_pw";
+    // 2026-09-11:pref key 升版 → 舊 key 的 "off" 是前一版「預設不勾」留下的隱含值,
+    // 不是使用者的選擇,不能拿來判定 opt-out(否則使用者永遠停在「不記住」)。
+    const REMEMBER_PREF_KEY = "go_member_remember_pref_v2"; // "on" / "off"
+    const LEGACY_PREF_KEY = "go_member_remember_pref";
+
+    function readRememberedCredentials() {
+      try {
+        const email = localStorage.getItem(REMEMBER_EMAIL_KEY) || localStorage.getItem("go_member_email") || "";
+        const password = localStorage.getItem(REMEMBER_PW_KEY) || "";
+        return { email, password };
+      } catch (e) {
+        return { email: "", password: "" };
+      }
+    }
+
+    function applyRememberedCredentials() {
+      const emailEl = document.getElementById("email");
+      const pwEl = document.getElementById("password");
+      const box = document.getElementById("rememberEmail");
+      if (!emailEl || !pwEl) return;
+      let optedOut = false;
+      try { optedOut = localStorage.getItem(REMEMBER_PREF_KEY) === "off"; } catch (e) {}
+      if (optedOut) {
+        // 明確拒絕記住 → 不預填、不勾選。但若使用者此刻自己勾回來,不要又把它取消
+        // (2026-09-11 實測:先前無條件 box.checked=false 會在使用者勾選後被
+        //  load/pageshow/400ms 的重套用再取消一次)。
+        if (box && !box.dataset.userToggled) box.checked = false;
+        return;
+      }
+      const saved = readRememberedCredentials();
+      // 使用者已手動輸入過的欄位不覆蓋(避免打斷輸入 / bfcache 返回時蓋掉新值)。
+      // 只有「真的動手」才算 touched:autofill 會 dispatch input 事件,但不會
+      // dispatch keydown → 用 keydown/paste 判別,才能蓋掉瀏覽器填入的舊帳密。
+      const hasQueryEmail = /[?&]email=/.test(window.location.search); // server 端 ?email= 預填優先
+      if (saved.email && !emailEl.dataset.touched && !hasQueryEmail) emailEl.value = saved.email;
+      if (saved.password && !pwEl.dataset.touched) pwEl.value = saved.password;
+      // 2026-09-11 使用者回饋修正:改回「預設記住」(opt-out)。
+      // 前一版做成 opt-in(預設不勾),結果是登入成功的那組帳密根本沒被存下來,
+      // 使用者重訪時只看到瀏覽器密碼管理員帶入的「其他專案的歷史帳密」。
+      // 仍然尊重使用者的手動切換(userToggled)與「清除此裝置記住的帳密」(optedOut)。
+      if (box && !box.dataset.userToggled) box.checked = true;
+      try {
+        localStorage.removeItem("go_member_email"); // legacy key
+        localStorage.removeItem(LEGACY_PREF_KEY); // opt-in 時代的隱含 off,已失效
+      } catch (e) {}
+    }
+
+    ["email", "password"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      // 只認「真人輸入」:keydown / paste / drop(autofill 的 input 事件不算)
+      ["keydown", "paste", "drop"].forEach((ev) => {
+        el.addEventListener(ev, () => { el.dataset.touched = "1"; });
+      });
+    });
+
+    applyRememberedCredentials();
+    // 原生表單送出保護:server 端 /login POST 會 303 帶 ?error=js_required 回來
+    // (見 src/app.ts),這裡顯示人看得懂的訊息
+    (function () {
+      try {
+        if (new URLSearchParams(window.location.search).get("error") !== "js_required") return;
+        const alertEl = document.getElementById("formAlert");
+        if (!alertEl) return;
+        alertEl.textContent = "瀏覽器未執行本頁腳本,無法登入。請開啟 JavaScript(或關閉會阻擋內嵌腳本的擴充功能)後重新整理。";
+        alertEl.classList.remove("hidden");
+      } catch (e) { /* ignore */ }
+    })();
+    // 瀏覽器 autofill 常在 load/pageshow 之後才寫值 → 再套用一次蓋掉舊的預設帳密
+    window.addEventListener("load", applyRememberedCredentials);
+    window.addEventListener("pageshow", applyRememberedCredentials);
+    setTimeout(applyRememberedCredentials, 400);
+    // 瀏覽器(尤其 Safari / Chrome 自動填入)有時更晚才寫值 → 再補一次
+    setTimeout(applyRememberedCredentials, 1200);
+
+    // 「清除此裝置記住的帳密」(共用電腦 / 記到錯誤帳號時使用)
+    (function () {
+      const btn = document.getElementById("forgetSaved");
+      const box = document.getElementById("rememberEmail");
+      // 只在使用者真的切換勾選時標記(審查 H-1):applyRememberedCredentials 之後
+      // 不得再把使用者取消的勾選還原。
+      if (box) {
+        box.addEventListener("change", () => { box.dataset.userToggled = "1"; });
+      }
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        try {
+          localStorage.removeItem(REMEMBER_EMAIL_KEY);
+          localStorage.removeItem(REMEMBER_PW_KEY);
+          localStorage.removeItem("go_member_email");
+          localStorage.removeItem(LEGACY_PREF_KEY);
+          localStorage.setItem(REMEMBER_PREF_KEY, "off");
+        } catch (e) { /* ignore */ }
+        const emailEl = document.getElementById("email");
+        const pwEl = document.getElementById("password");
+        if (emailEl) { emailEl.value = ""; delete emailEl.dataset.touched; }
+        if (pwEl) { pwEl.value = ""; delete pwEl.dataset.touched; }
+        if (box) box.checked = false;
+        try {
+          if (navigator.credentials && navigator.credentials.preventSilentAccess) {
+            navigator.credentials.preventSilentAccess();
+          }
+        } catch (e) { /* ignore */ }
+        const alertEl = document.getElementById("formAlert");
+        if (alertEl) {
+          // 審查 L-3:文案要與事實相符 —— 這裡清的是「本頁 localStorage 記住的」,
+          // 瀏覽器密碼管理員裡的那筆要使用者自己在瀏覽器設定刪除。
+          alertEl.textContent = "已清除本頁記住的帳密(瀏覽器密碼管理員中的紀錄請自行刪除)。";
+          alertEl.classList.remove("hidden");
+        }
+      });
+    })();
+    const submitText = document.getElementById("submitText");
+    const submitSpinner = document.getElementById("submitSpinner");
+    const formAlert = document.getElementById("formAlert");
+
+    // Track A 登入 UX 回跳：保留 atlas 傳來的 ?redirect= 參數（安全白名單防 open redirect）
+    function getSafeRedirect() {
+      try {
+        const raw = new URLSearchParams(window.location.search).get("redirect");
+        if (!raw) return null;
+        const u = new URL(raw, window.location.origin);
+        // 同源路徑 → 回跳；https://atlas.goluck.uk/* → 回跳（atlas 是唯一信任的外部來源）
+        if (u.origin === window.location.origin) {
+          const out = u.pathname + u.search;
+          // 審查回饋:輸出端二次檢查(PR-15 Critical 同 class)+ 去 hash(token 不進 fragment)
+          if (!out.startsWith("/") || out.startsWith("//")) return null;
+          return out;
+        }
+        if (u.origin === "https://atlas.goluck.uk" && /^https:\/\//.test(raw)) return raw;
+        return null;
+      } catch (e) { return null; }
+    }
+    // OAuth 連結帶上 redirect，callback 完成後回到原頁
+    (function () {
+      const redir = getSafeRedirect();
+      if (!redir) return;
+      document.querySelectorAll("[data-oauth-redirect]").forEach(function (a) {
+        a.href = a.getAttribute("href") + "?redirect=" + encodeURIComponent(redir);
+      });
+    })();
+
+    function showError(field, message) {
+      const errEl = document.getElementById(field + "-error");
+      const fld = document.getElementById(field);
+      if (errEl) { errEl.textContent = message; errEl.classList.add("show"); }
+      if (fld) fld.classList.add("is-error");
+    }
+    function clearError(field) {
+      const errEl = document.getElementById(field + "-error");
+      const fld = document.getElementById(field);
+      if (errEl) { errEl.textContent = ""; errEl.classList.remove("show"); }
+      if (fld) fld.classList.remove("is-error");
+    }
+    function clearAllErrors() {
+      ["email", "password"].forEach(clearError);
+      formAlert.classList.add("hidden");
+      formAlert.textContent = "";
+    }
+
+    ["email", "password"].forEach((f) => {
+      document.getElementById(f).addEventListener("input", () => clearError(f));
+    });
+
+    // ⚠️ 2026-09-09 事故:此處原本被誤插入一段 HTML 片段(忘記密碼的 div),
+    // 造成整個 script 區塊 SyntaxError,沒有 submit handler,瀏覽器改走原生表單
+    // 送出 POST /login,使用者看到 404「Route POST:/login not found」。
+    // 禁止在此區塊放入任何 HTML 標籤;tests/unit/html-structure.test.ts 已加
+    // inline script JS 語法檢查防止再犯。
+    form.dataset.jsReady = "1";
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAllErrors();
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email) { showError("email", "請輸入 email"); return; }
+      if (!password) { showError("password", "請輸入密碼"); return; }
+
+      submitBtn.disabled = true;
+      submitText.textContent = "登入中...";
+      submitSpinner.hidden = false;
+
+      try {
+        const response = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          // 2026-09-08:401 內含多種原因(INVALID_CREDENTIALS/EMAIL_NOT_VERIFIED...),
+          // 顯示後端真實訊息;無訊息才 fallback 通用文案(避免「密碼對了卻說錯誤」的誤導)
+          if (response.status === 401) {
+            const msg = data?.error?.message;
+            if (data?.error?.code === "INVALID_CREDENTIALS" || !msg) {
+              formAlert.textContent = "Email 或密碼錯誤";
+            } else if (data?.error?.code === "EMAIL_NOT_VERIFIED") {
+              formAlert.textContent = "此 Email 尚未完成信箱驗證,請先收信完成驗證(或用「忘記密碼」重設以完成驗證)";
+            } else {
+              formAlert.textContent = msg;
+            }
+          } else if (response.status === 403) {
+            formAlert.textContent = data?.error?.message || "帳號被停用或黑名單";
+          } else {
+            formAlert.textContent = data?.error?.message || "登入失敗";
+          }
+          formAlert.classList.remove("hidden");
+          formAlert.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+
+        const token = data.accessToken;
+        // 存 token 到 localStorage,導向會員中心(用戶入口一律進 /dashboard,不做角色分流)
+        localStorage.setItem("go_member_token", token);
+        // 依「記住我的帳號與密碼」勾選狀態保存/清除(僅存在此瀏覽器 localStorage)
+        const rememberBox = document.getElementById("rememberEmail");
+        const rememberChecked = !!rememberBox?.checked;
+        try {
+          if (rememberChecked) {
+            localStorage.setItem(REMEMBER_EMAIL_KEY, email);
+            localStorage.setItem(REMEMBER_PW_KEY, password);
+            localStorage.setItem(REMEMBER_PREF_KEY, "on");
+          } else {
+            localStorage.removeItem(REMEMBER_EMAIL_KEY);
+            localStorage.removeItem(REMEMBER_PW_KEY);
+            // 只有「使用者自己取消勾選」才記成 opt-out;預設狀態造成的未勾選
+            // 不該把使用者鎖在「永不記住」。
+            if (rememberBox && rememberBox.dataset.userToggled) {
+              localStorage.setItem(REMEMBER_PREF_KEY, "off");
+            }
+          }
+        } catch (e) { /* ignore */ }
+        // 同步更新瀏覽器密碼管理員(可用時,最佳努力):**不看勾選框**,登入成功就更新。
+        // 這是本次回報的直接解藥 —— 舊的錯誤預設帳密存在瀏覽器密碼管理員裡,
+        // 只有用「這次成功的帳密」覆蓋它,下次 autofill 才不會再帶錯。
+        // (密碼交給瀏覽器/OS keychain 保管,不是存在本頁 localStorage)
+        try {
+          if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+            const stored = navigator.credentials.store(
+              new window.PasswordCredential({ id: email, password, name: email })
+            );
+            if (stored && typeof stored.catch === "function") stored.catch(() => {});
+          }
+        } catch (e) { /* ignore */ }
+        form.innerHTML =
+          '<div class="text-center py-4">' +
+          '<div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 border border-primary/30 text-primary mb-4">' +
+          '<svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"></path></svg></div>' +
+          '<h3 class="text-lg font-semibold mb-2">登入成功 🎉</h3>' +
+          '<p class="text-sm text-muted-foreground mb-4">正在前往會員中心...</p>' +
+          '</div>';
+        // 回跳時帶上 token（atlas 端 initAuth 會經 /api/auth/sso 交換成 session cookie；
+        // OAuth callback 已有同樣行為，這裡對齊）
+        const redirTarget = getSafeRedirect() || "/dashboard";
+        // 審查回饋(PR #24):URL API set 取代字串 append — target 已含 ?token= 時
+        // set() 會取代而非產生重複參數(重複參數會讓 fast-querystring 解析成 array → 驗證失敗)
+        const u = new URL(redirTarget, window.location.origin);
+        u.searchParams.set("token", token);
+        setTimeout(() => { window.location.href = u.toString(); }, 800);
+      } catch (err) {
+        formAlert.textContent = "網路錯誤,請稍後再試";
+        formAlert.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitText.textContent = "登入";
+        submitSpinner.hidden = true;
+      }
+    });
+  </script>
+<script>
+  // 品牌 logo:從 active-logo API 拿,失敗 fallback 到 built-in 預設
+  (function () {
+    const imgs = Array.from(document.querySelectorAll("#brandLogo, #cardBrandLogo"));
+    if (!imgs.length) return;
+    const FALLBACK = "/public/assets/img/ATlas-GO-default.png";
+    imgs.forEach(function (img) {
+      img.onerror = function () { img.onerror = null; img.src = FALLBACK; };
+    });
+    fetch("/api/v1/brand/active-logo", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no active logo"); return r.json(); })
+      .then(function (data) {
+        const src = (data && data.url && /^\/public\/uploads\/logos\/[A-Za-z0-9._-]+$/.test(data.url)) ? data.url : FALLBACK;
+        imgs.forEach(function (img) { img.src = src; });
+      })
+      .catch(function () { imgs.forEach(function (img) { img.src = FALLBACK; }); });
+  })();
+</script>
+</body>
+</html>

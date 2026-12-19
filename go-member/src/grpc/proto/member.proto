@@ -1,0 +1,200 @@
+// ============================================================================
+// member.proto — go-member 會員權限查詢契約（v1 草案）
+// ----------------------------------------------------------------------------
+// 消費方:
+//   - hermes-authz plugin（hermes 外掛, 查會員 tier → 決定發問/工具權限）
+//   - goluck-client / goluck-admin（未來 OAuth 消費方）
+// 擁有方: go-member 微服務（iMac ~/workspace/go-member）
+// 狀態:   v1 草案 — 待 go-member 工作區實作 server 端後定案
+// 對齊:   go-member src/grpc/server.ts 已註冊 MemberService 的 religions /
+//         membership-tiers RPC; 本契約新增 GetMembership + CheckPermission
+//         兩支權限查詢 RPC（hermes-authz 的消費介面）。
+// ============================================================================
+
+syntax = "proto3";
+
+package api.v1;
+
+// ---------------------------------------------------------------------------
+// MemberService — 會員管理微服務 gRPC 介面
+// ---------------------------------------------------------------------------
+service MemberService {
+  // ===== 權限查詢（hermes-authz 主要消費介面）=====
+
+  // 依 go-member 內部 userId 查會員狀態與權限集。
+  // 用途: hermes-authz pre_gateway_dispatch hook 在每個訊息進來時呼叫,
+  //       取得 tier + 權限集後決定 skip / allow / rewrite。
+  rpc GetMembership(GetMembershipRequest) returns (GetMembershipResponse);
+
+  // 依平台外部 ID（LINE user id / Telegram user id）查會員。
+  // 用途: 群組/DM 訊息進來時, 手上只有 platform user id, 需先反查
+  //       go-member 帳號（LINE 綁定）。若該 platform id 尚未綁定,
+  //       回傳 anonymous（free 權限, 視同免費用戶）。
+  rpc GetMembershipByPlatform(GetMembershipByPlatformRequest)
+      returns (GetMembershipResponse);
+
+  // 精簡權限判斷: 單一權限點是否允許。用途: pre_tool_call hook 快速判定
+  // 某工具是否放行（不必拉整包權限集）。
+  rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse);
+
+  // ===== 既有 RPC（go-member 已註冊, 保留對齊）=====
+  rpc ListReligions(ListReligionsRequest) returns (ListReligionsResponse);
+  rpc GetReligion(GetReligionRequest) returns (Religion);
+  rpc CreateReligion(CreateReligionRequest) returns (Religion);
+  rpc UpdateReligion(UpdateReligionRequest) returns (Religion);
+  rpc DeleteReligion(DeleteReligionRequest) returns (DeleteReligionResponse);
+  rpc ListMembershipTiers(ListMembershipTiersRequest)
+      returns (ListMembershipTiersResponse);
+  rpc GetMembershipTier(GetMembershipTierRequest) returns (MembershipTier);
+  rpc CreateMembershipTier(CreateMembershipTierRequest) returns (MembershipTier);
+  rpc UpdateMembershipTier(UpdateMembershipTierRequest) returns (MembershipTier);
+  rpc DeleteMembershipTier(DeleteMembershipTierRequest)
+      returns (DeleteMembershipTierResponse);
+}
+
+// ---------------------------------------------------------------------------
+// 權限點定義（permission keys）— 商業分層 ↔ 權限集映射
+// ---------------------------------------------------------------------------
+// tier:       free     → 只看日報（read-only, 群組擋發問）
+//             basic    → 群組可發問 + atlas 查詢工具
+//             pro      → 獨立 VIP 室（獨立 session/memory）+ 完整查詢工具
+//             mcp      →（未來）atlas-mcp 接入權限, 走 OAuth 代理閘道
+//
+// 權限點命名: <領域>.<動作>  (read / ask / use / access)
+//   chat.group.read    群組讀取（日報推送）           free+
+//   chat.group.ask     群組發問                       basic+
+//   chat.vip.room      個人 VIP 室（獨立 session）     pro
+//   tool.atlas.query   atlas 查詢工具（atlas-mcp 讀） basic+
+//   tool.atlas.admin   atlas 寫入/管理工具            内部管理员 only
+//   mcp.access         atlas-mcp 外部接入              mcp (付費申請)
+// ---------------------------------------------------------------------------
+
+// ===== 查詢請求/回應 =====
+
+message GetMembershipRequest {
+  string user_id = 1;          // go-member users.id (uuid)
+}
+
+message GetMembershipByPlatformRequest {
+  // Phase 0: 平台識別(社群/VIP/客服等入站通道)
+  //   line     — LINE 官方帳號 + LINE 客服(已有 OAuth 登入)
+  //   telegram — Telegram 社群 + VIP Room 通知(Phase 0 綁定流程:bot /start bind_<token>)
+  //   discord  — Discord 社群 + VIP Room(OAuth2 identify scope 綁定)
+  //   google   — Google OAuth 登入用戶(向後相容)
+  //   local    — email/password 註冊用戶(向後相容)
+  string platform = 1;
+  string platform_user_id = 2; // 該平台的 user id
+}
+
+message GetMembershipResponse {
+  string user_id = 1;              // go-member users.id; anonymous 時為空
+  string platform_user_id = 2;     // 原樣回傳, 方便 plugin 對照
+  Tier tier = 3;         // free / basic / pro
+  MembershipStatus status = 4;     // active / expired / cancelled
+  string membership_expires_at = 5; // ISO8601; 空 = 永久/未付費
+  repeated string permissions = 6;  // 已解析的權限點清單（見上定義）
+  bool is_anonymous = 7;            // true = platform id 未綁定 go-member
+  int32 rate_limit_per_minute = 8;  // 該 tier 的發問頻率上限（-1 = 不限）
+}
+
+message CheckPermissionRequest {
+  string user_id = 1;          // go-member users.id
+  string permission = 2;       // 權限點, 如 "chat.group.ask"
+}
+
+message CheckPermissionResponse {
+  bool allowed = 1;
+  string tier = 2;             // 目前 tier, 方便 plugin 記 log
+  string reason = 3;           // 拒絕原因（供回覆用, 可空白）
+}
+
+// ===== 既有 RPC 的 message（保留對齊, 供 go-member 直接使用）=====
+
+enum Tier {
+  TIER_UNSPECIFIED = 0;
+  TIER_FREE = 1;
+  TIER_BASIC = 2;
+  TIER_PRO = 3;
+  TIER_PLATINUM = 4;  // 尊榮:自架 AI 機器人接入 Atlas-Go + mcp.access
+}
+
+enum MembershipStatus {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+  STATUS_EXPIRED = 2;
+  STATUS_CANCELLED = 3;
+}
+
+message MembershipTier {
+  string id = 1;
+  string tier_id = 2;
+  string name = 3;
+  string description = 4;
+  int32 discount = 5;
+  string discount_description = 6;
+  int32 commission_rate = 7;
+  string commission_description = 8;
+  int32 sort_order = 9;
+  bool is_active = 10;
+  string created_at = 11;
+  string updated_at = 12;
+}
+
+message ListReligionsRequest {}
+message ListReligionsResponse { repeated Religion religions = 1; }
+message GetReligionRequest { string name = 1; }
+message CreateReligionRequest {
+  string name = 1;
+  string display_name = 2;
+  string description = 3;
+  int32 sort_order = 4;
+}
+message UpdateReligionRequest {
+  string id = 1;
+  string name = 2;
+  string display_name = 3;
+  string description = 4;
+  int32 sort_order = 5;
+  bool is_active = 6;
+}
+message DeleteReligionRequest { string name = 1; }  // 對齊既有 handler: 以 name 刪除
+message DeleteReligionResponse { bool success = 1; }
+
+message Religion {
+  string id = 1;
+  string name = 2;
+  string display_name = 3;
+  string description = 4;
+  int32 sort_order = 5;
+  bool is_active = 6;
+  string created_at = 7;
+  string updated_at = 8;
+}
+
+message ListMembershipTiersRequest {}
+message ListMembershipTiersResponse { repeated MembershipTier tiers = 1; }
+message GetMembershipTierRequest { string tier_id = 1; }
+message CreateMembershipTierRequest {
+  string tier_id = 1;
+  string name = 2;
+  string description = 3;
+  int32 discount = 4;
+  string discount_description = 5;
+  int32 commission_rate = 6;
+  string commission_description = 7;
+  int32 sort_order = 8;
+}
+message UpdateMembershipTierRequest {
+  string id = 1;
+  string tier_id = 2;
+  string name = 3;
+  string description = 4;
+  int32 discount = 5;
+  string discount_description = 6;
+  int32 commission_rate = 7;
+  string commission_description = 8;
+  int32 sort_order = 9;
+  bool is_active = 10;
+}
+message DeleteMembershipTierRequest { string id = 1; }
+message DeleteMembershipTierResponse { bool success = 1; }

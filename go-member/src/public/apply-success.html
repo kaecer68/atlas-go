@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登入成功｜ATLAS-GO 會員中心</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/public/styles.css?v=202608221825">
+</head>
+<body>
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-shade-radial" aria-hidden="true"></div>
+
+  <main class="relative min-h-screen flex flex-col">
+    <div class="flex-1 flex items-center justify-center px-4 py-12 w-full">
+      <div class="w-full max-w-lg">
+        <header class="text-center mb-6">
+          <img id="brandLogo" class="brand-logo mx-auto mb-4" src="/public/assets/img/ATlas-GO-default.png" alt="ATLAS-GO" width="120" height="40">
+          <p class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">
+            ATLAS-GO · Auth
+          </p>
+          <h1 class="text-3xl sm:text-4xl font-black leading-[1.1] tracking-tight">
+            登入成功 <span class="text-gold-gradient">🎉</span>
+          </h1>
+          <p class="mt-4 text-sm text-muted-foreground">
+            歡迎加入 ATLAS-GO 會員
+          </p>
+        </header>
+
+        <!-- 2026-09-07 訂閱流程改版:登入落地頁改為會員 funnel 入口
+             (原本顯示 raw JWT + curl 範例,是開發者視角,對一般會員無意義。
+              atlas-mcp token 由尊榮開通後在「會員中心 → 私人 AI 機器人」提供) -->
+        <div class="glass-panel p-6 sm:p-8 space-y-5">
+          <div class="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary text-center">
+            訂閱「尊榮方案」並完成付費,即可開通 atlas-mcp 台股觀測工具與私人 AI 機器人
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <a href="/checkout?tier=platinum&cycle=monthly"
+               class="btn-gold focus-ring inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm">
+              訂閱尊榮方案
+            </a>
+            <a href="/dashboard"
+               class="btn-ghost-gold focus-ring inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm">
+              前往會員中心
+            </a>
+          </div>
+
+          <div class="lighthouse-rule"></div>
+
+          <p class="text-xs text-muted-foreground text-center">
+            尊榮開通後,到「會員中心 → 私人 AI 機器人」查看你的 atlas-mcp token 與完整接入指引
+          </p>
+          <p class="text-center text-sm">
+            <a href="/login" class="text-muted-foreground hover:text-foreground transition-colors focus-ring">切換帳號</a>
+          </p>
+        </div>
+
+        <p class="text-center text-sm text-muted-foreground mt-6">
+          <!-- 2026-09-09:member.goluck.uk 的 / 是 API JSON 非網頁,回首頁指到 atlas 入口頁 -->
+          <a href="https://atlas.goluck.uk/" class="text-primary hover:underline focus-ring">返回首頁</a>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // 從 URL query 拿 token,存入 localStorage(與 login.html 同模式),
+    // 讓「訂閱尊榮方案(/checkout)」與「會員中心(/dashboard)」直接可用
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token") || "";
+    const isNew = params.get("new") === "true";
+
+    if (token && token.split(".").length === 3) {
+      try { localStorage.setItem("go_member_token", token); } catch (e) {}
+    } else if (!token) {
+      // 無 token(直接造訪)→ 回登入頁
+      window.location.replace("/login");
+    }
+
+    if (isNew) {
+      const banner = document.createElement("div");
+      banner.className = "rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary text-center mb-4";
+      banner.textContent = "🎉 歡迎新加入 — 您的帳號已建立並自動登入";
+      document.querySelector("header").appendChild(banner);
+    }
+  </script>
+<script>
+  // 品牌 logo:從 active-logo API 拿,失敗 fallback 到 built-in 預設
+  (function () {
+    const img = document.getElementById("brandLogo");
+    if (!img) return;
+    const FALLBACK = "/public/assets/img/ATlas-GO-default.png";
+    img.onerror = function () { img.onerror = null; img.src = FALLBACK; };
+    fetch("/api/v1/brand/active-logo", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no active logo"); return r.json(); })
+      .then(function (data) {
+        if (data && data.url && /^\/public\/uploads\/logos\/[A-Za-z0-9._-]+$/.test(data.url)) {
+          img.src = data.url;
+        } else {
+          img.src = FALLBACK;
+        }
+      })
+      .catch(function () { img.src = FALLBACK; });
+  })();
+</script>
+</body>
+</html>

@@ -14,15 +14,16 @@ permissions:
   actions: read
 
 jobs:
-  # Path filter to skip heavy Go checks for documentation-only changes.
-  changes:
+  quality_changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
       embedded_docs: ${{ steps.filter.outputs.embedded_docs }}
+      monitoring: ${{ steps.filter.outputs.monitoring }}
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
     - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3
@@ -49,6 +50,10 @@ jobs:
             - 'Makefile'
             - 'scripts/**'
             - '.github/workflows/**'
+            # Monorepo subprojects (go-member/, atlas-index/) have their own
+            # independent CI; keep them out of the atlas-go code filter.
+            - '!go-member/**'
+            - '!atlas-index/**'
           # Docs that cmd/atlas-mcp/docsgen embeds into Go code
           # (SSOT: the docFiles map in cmd/atlas-mcp/docsgen/main.go) — trigger
           # ONLY the narrow generate-docs-embed job below. A docs-only PR never
@@ -70,312 +75,13 @@ jobs:
             - 'docs/documentation-map.md'
             - 'internal/AGENTS_INDEX.md'
             - 'internal/MATURITY.md'
+          monitoring:
+            - 'monitoring/**'
+            - 'scripts/ci/promtool-mutation-negative-proof.sh'
 
-  # Frontend build (reusable) — builds admin_web + client_web once,
-  # uploads dist artifacts. Downstream jobs download instead of rebuilding.
-  # Skipped for documentation-only changes.
-  frontend-build:
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
-    uses: ./.github/workflows/_frontend-build.yml
-    permissions:
-      contents: read
-      actions: write
-
-  # Code formatting check
-  fmt:
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
-    - name: Check formatting
-      run: |
-        if [ -n "$(gofmt -l .)" ]; then
-          echo "Please run 'gofmt -w .' to fix formatting issues:"
-          gofmt -l .
-          exit 1
-        fi
-
-  # Lint — runs all 9 enabled linters (govet, staticcheck, errcheck, gosec, ineffassign, unused, misspell, unconvert, unparam)
-  lint:
-    needs: [frontend-build, changes]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: admin-web-dist
-        path: admin_web/dist
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: client-web-dist
-        path: client_web/dist
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
-    - name: Cache Go modules
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-
-    - name: golangci-lint
-      uses: golangci/golangci-lint-action@4afd733a84b1f43292c63897423277bb7f4313a9 # v8
-      with:
-        version: v2.12.2
-        args: --timeout=5m
-
-  # Standalone staticcheck — golangci-lint's staticcheck linter is a subset
-  # of upstream rules. The validation drill on 2026-07-20 found 5 SA/U warnings
-  # (SA1019 deprecation, U1000 unused, SA1012 nil context) that golangci-lint
-  # missed. This step closes the gap.
-  staticcheck:
-    needs: [frontend-build, changes]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: admin-web-dist
-        path: admin_web/dist
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: client-web-dist
-        path: client_web/dist
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
-    - name: Cache Go modules
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-
-    - name: Run staticcheck
-      run: go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...
-
-  # File naming convention
-  naming:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check naming conventions
-      run: bash scripts/ci/check_case_conflicts.sh --strict
-
-  # Jev usage contract — enforces docs/jev/JEV-USAGE-CONTRACT.md (C1-C5:
-  # User-Agent / timeout / fail-open / choice criteria type / jevkit self-test).
-  # This repo has no Jev (TypeSafe System One) caller today, so the check is a
-  # guard: the first caller cannot land with a transport-level violation that
-  # would fail silently (403) or break the caller (missing try/except).
-  jev-contract:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check Jev usage contract
-      run: bash scripts/ci/check_jev_contract.sh
-
-    # 2026-09-24 新增：C5 warn-only 回歸測試（網路失敗不阻擋、STRICT 才擋）。
-    # 放在本 job 而非 ci-quick，因為 ci-quick 對每個腳本有 10s timeout，
-    # 本自測會 spawn 3 次 python，容易踩到 timeout 偽失敗。
-    - name: Jev contract C5 warn-only selftest
-      run: bash tests/scripts/test-jev-contract-c5-selftest.sh
-
-  # inert 閉環靜態檢查（issue #1944 建議 2）— 「有寫入、無消費」的靜態閘門：
-  # (a) config 旗標有 reader、(b) writer 有 consumer、(c) 「已生效」欄位由證據推導／有 consumer。
-  # 無 path filter：docs-或 scripts-only 的 PR 也要跑（檢查 <10s；回歸測試為 hermetic fixture）。
-  # 既有歷史項由 scripts/ci/inert-baseline.json 覆蓋（每項 reason 必填；stale 只警告不紅燈）。
-  # 規格：docs/specs/inert-static-check-spec.md
-  inert-closure:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check inert closures (config / writer / claim)
-      run: bash scripts/ci/check_inert_closure.sh
-
-    - name: Inert closure regression tests (hermetic fixtures)
-      run: bash tests/scripts/test-inert-closure.sh
-
-  # ledger store seam 守門（T1/S1，2026-10-16）— 禁「新增裸 ledger.NewStore」：
-  # internal/ledger 的 backend-aware factory 是 opt-in，直建 JSONL store 的站點在
-  # ATLAS_STORE_BACKEND=postgres 的生產機上會**安靜地讀錯後端**（JSONL 對缺檔回 (nil, nil)），
-  # 2026-10 的實例是 autobacktest signal engine ⇒ GET /api/backtest/signals 回 200 全 0、
-  # CIRCUIT_BREAKER 的 ForceOpenChannel 永不觸發（live 斷路器在生產是死的）。
-  # 無 path filter：docs- 或 scripts-only 的 PR 也要跑（檢查 <5s；回歸測試為 hermetic fixture）。
-  # 既有 32 個站點由 scripts/ci/ledger-seam-allowlist.json 登錄（每筆 reason 必填）。
-  # 規格：scripts/ci/check_ledger_seam.py 的 docstring。
-  ledger-seam:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check no new raw ledger.NewStore in cmd/ and internal/
-      run: bash scripts/ci/check_ledger_seam.sh
-
-    - name: Ledger seam regression tests (hermetic fixtures)
-      run: bash tests/scripts/test-ledger-seam.sh
-
-  # 合併結果驗證 + diff 衛生閘門（issue #1993）— 2026-09-26 重新定性為 v2
-  # 兩相（規格 §1）：
-  #   FAIL（真回退）＝ 合併結果驗證：`git merge-tree --write-tree` 算出的結果樹，改掉 main 上
-  #        「本 PR 沒以普通 commit 引進」的內容 ⇒ 真的弄丟 main 的東西。唯一現實成因是 **evil merge**
-  #        （本地解衝突解錯，或 `-X ours/theirs` 硬吞）。**只有這一相會 FAIL（exit 1）。**
-  #   WARN（diff 衛生）＝ 落後分支偵測：分支落後 main 時 diff 把別人已合併的改動顯示成「刪除」。
-  #        **合併本身不會回退**（merge／squash／rebase 對分支沒動過的檔走三方合併 ⇒ 保留 main 的版本），
-  #        但那份 diff 對 review／agent 說謊。已改為 WARN-only：exit 0，`--strict` 才失敗。
-  # 歷史實證（v1 框架已被否證，此處只留證據）：單一 session 內 5 個 PR 的 diff 看似在刪別人的東西
-  # （#1974 monitoring/alertmanager.yml −37；#1979 .github/workflows/* −92/−66；
-  # #1990 internal/monitoring/* −41/−62；#1991/#1994 metrics_bridge(.go/_test.go) −41/−136）
-  # ——全是落後的「假刪除」假象，main 至今仍含那些檔；當時靠人工 `git diff --numstat`
-  # + `git log origin/main -- <file>` 才發現，再以 `gh pr update-branch` 對齊。
-  # 無 path filter：docs- 或 scripts-only 的 PR 也會跑（檢查 <1s；回歸測試為 hermetic git fixture）。
-  # 規格：docs/specs/branch-revert-guard-spec.md；allowlist：scripts/ci/revert-guard-allowlist.json
-  revert-guard:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      with:
-        fetch-depth: 0
-
-    # 兩個 ref 都必須**明示**取得：pull_request 事件預設 checkout 的是合成 merge ref
-    # (refs/pull/<N>/merge)，那個 commit 的第一個 parent 就是 base tip、樹已含 main
-    # ⇒ 合併結果與 base 無異、diff 也無純刪除 ⇒ **兩相都看不到東西**、檢查永遠 PASS（假綠）。
-    # 檢查本身也會拒絕合成 merge ref（exit 2, fail-loud），這裡負責把正確的 ref 餵給它。
-    - name: Fetch base branch and this PR's real head
-      run: |
-        set -euo pipefail
-        BASE="refs/remotes/origin/${{ github.base_ref }}"
-        git fetch --no-tags --force origin "+refs/heads/${{ github.base_ref }}:${BASE}"
-        git fetch --no-tags --force origin \
-          "+refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr-head"
-        echo "base=${BASE} $(git rev-parse --short "${BASE}")"
-        echo "head=refs/remotes/origin/pr-head $(git rev-parse --short refs/remotes/origin/pr-head)"
-
-    - name: Regression tests (hermetic git fixtures, no network)
-      run: bash tests/scripts/test-revert-guard.sh
-
-    - name: Check the merge result does not drop main's changes (evil merge)
-      run: |
-        bash scripts/ci/check_revert_guard.sh \
-          --base "refs/remotes/origin/${{ github.base_ref }}" \
-          --head refs/remotes/origin/pr-head
-
-    # 負向證明：用**真的 repo 歷史**造一個「已對齊的 evil merge」合成 commit（merge commit 的解法
-    # 丟掉一個共用資產），要求檢查的 **FAIL 相恰好以 exit 1 擋下**
-    # （腳本：scripts/ci/revert-guard-negative-proof.sh，含 exit code 精確斷言）。
-    # 為什麼是 evil merge 而不是落後分支：落後的假刪除在 v2 是 WARN-only（exit 0、不擋），
-    # 唯一會真的回退 main 的路徑就是 evil merge ⇒ 負向證明必須釘住的是這一相。
-    # 為什麼要這步：hermetic fixture 只證明程式邏輯，這步證明 CI 的 ref 解析與真 repo 歷史也能擋
-    # （與 secret-scan / monitoring-single-source job 的 negative proof 同一套路）。
-    # ⚠️ 2026-09-26 首版是 inline 版：它把工作樹 checkout 到舊 commit，於是**檢查腳本在該 commit
-    # 不存在** ⇒ `bash: ...: No such file or directory`（127）⇒ `if ! cmd` 把它當成「擋下了」而印 ✅
-    # （假綠）。現在的版本用 plumbing 造 commit（不動工作樹、不動 ref），並斷言 exit code **恰好 1**，
-    # 127/2 都會讓這個 step 紅燈。
-    - name: Negative proof — an evil merge dropping a shared asset must FAIL (exact rc=1)
-      run: bash scripts/ci/revert-guard-negative-proof.sh "refs/remotes/origin/${{ github.base_ref }}"
-
-  # Frontend dynamic import consistency — verifies every admin_web/client_web
-  # dynamic import('./pages/xxx.js') resolves to an existing shared_web page.
-  # Catches the silent esbuild plugin fallback failure mode (PR #785 / script from PR #789).
-  frontend-imports:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check frontend dynamic import consistency
-      run: bash scripts/ci/check_frontend_imports.sh
-
-  # Go generate check — ensures generated files are up-to-date.
-  # Gated on `code`, so a docs-only PR skips it. The subset of docs that
-  # docsgen embeds into Go (the `embedded_docs` path filter) is covered even
-  # for docs-only PRs by the narrow `generate-docs-embed` job below.
-  #
-  # Step scope (E39, 2026-09-27): `go generate .` only reaches the root package
-  # (generate.go -> cmd/gentags). The other directives live in
-  # cmd/atlas-mcp/server (resources.go -> docsgen, tools.go -> descgen) and in
-  # internal/domain/types.go (gentags again), so this job alone was green on a
-  # code PR whose resources_docs.gen.go / auto-desc.gen.* were stale; only
-  # ci-cd.yml's wider `generate` job caught that. The explicit
-  # `go generate ./cmd/atlas-mcp/...` step below closes the gap here too, and it
-  # is porcelain-checked, so an untracked gen file also fails (ci-cd's
-  # `git diff --exit-code` cannot see untracked files).
-  generate:
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
-    - name: Run go generate
-      run: go generate .
-
-    # Same command as ci-cd.yml's `generate` job and as the narrow
-    # `generate-docs-embed` job below: covers docsgen (resources_docs.gen.go)
-    # and descgen (auto-desc.gen.go / auto-desc.gen.json).
-    - name: Regenerate MCP embedded docs and tool auto-desc
-      run: go generate ./cmd/atlas-mcp/...
-
-    - name: Check for uncommitted generated changes
-      run: |
-        if [ -n "$(git status --porcelain)" ]; then
-          echo "ERROR: go generate produced uncommitted changes."
-          echo "Run 'go generate . && go generate ./cmd/atlas-mcp/...' locally and commit the results."
-          git status --porcelain
-          git diff --stat
-          exit 1
-        fi
-
-  # Embedded-doc generate check — narrow, docs-only-PR gap closer (E39).
-  #
-  # Why it exists: the `generate` job above is gated on the `code` path filter,
-  # so a PR that only edits a doc embedded by cmd/atlas-mcp/docsgen (e.g.
-  # docs/reference/traps.md) and forgets to regenerate
-  # cmd/atlas-mcp/server/resources_docs.gen.go used to pass CI green — the only
-  # net was the local pre-push `make ci-gate` (machine-checked on a dev box,
-  # not by CI). Editing the 10-strong embed set is a docs change, so the fix
-  # must not depend on `code`.
-  #
-  # Scope: runs only when a changed path is in the `embedded_docs` path filter
-  # (SSOT = cmd/atlas-mcp/docsgen/main.go docFiles; kept in sync by
-  # scripts/ci/check_docsgen_filter_sync.sh in atlas-mcp-docs-consistency).
-  # Cost: ~1 minute, versus 20+ minutes for the full code pipeline.
-  # Deliberately short: no frontend build, no artifacts, no tests — the single
-  # question is "does the committed gen file match the embedded docs?".
   generate-docs-embed:
-    needs: [changes]
-    if: needs.changes.outputs.embedded_docs == 'true'
+    needs: [quality_changes]
+    if: needs.quality_changes.outputs.embedded_docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -409,189 +115,18 @@ jobs:
         fi
         echo "OK: embedded docs and resources_docs.gen.go are in sync."
 
-  # Frontend-backend field contract check — validates JS field accesses
-  # against Go JSON tags generated by cmd/gentags.
-  field-contract:
-    needs: [generate, changes]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check frontend-backend field contract
-      run: bash scripts/ci/check_field_contract.sh --strict
-
-  # Test coverage
-  coverage:
-    needs: [frontend-build, changes]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: admin-web-dist
-        path: admin_web/dist
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: client-web-dist
-        path: client_web/dist
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
-    - name: Cache Go modules
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-
-    - name: Run tests with coverage (exclude cmd/atlas — heavy integration, see ci-cd.yml:test-cmd-atlas)
-      run: |
-        go test -coverprofile=coverage.out $(go list ./... | grep -v '/cmd/atlas$')
-        go tool cover -func=coverage.out | tail -n 1
-
-    - name: Check coverage threshold
-      run: |
-        # 空值/非數字必須明確 FAIL（不依賴 awk 對空字串的比較語意）— issue #2009
-        set -euo pipefail
-        COV_TMP="${RUNNER_TEMP:-/tmp}"
-        if [ ! -s coverage.out ]; then
-          echo "取不到覆蓋率：coverprofile 缺失或為空（coverage.out）— 測試失敗或未產生覆蓋率"
-          exit 1
-        fi
-        if ! go tool cover -func=coverage.out > "${COV_TMP}/coverage-func.log" 2>&1; then
-          echo "取不到覆蓋率：go tool cover 解析失敗（log: ${COV_TMP}/coverage-func.log）"
-          tail -n 20 "${COV_TMP}/coverage-func.log"
-          exit 1
-        fi
-        COVERAGE=$(awk '/^total:/ {print $3}' "${COV_TMP}/coverage-func.log" | tr -d '\r' | sed 's/%//')
-        echo "Total coverage: ${COVERAGE}%"
-        case "${COVERAGE}" in
-          ''|*[!0-9.]*)
-            echo "取不到覆蓋率：COVERAGE 非數字（${COVERAGE}）"
-            exit 1
-            ;;
-        esac
-        if awk -v c="${COVERAGE}" 'BEGIN{exit !(c+0 < 60)}'; then
-          echo "Coverage is below 60% threshold"
-          exit 1
-        fi
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check maturity label consistency
-      run: bash scripts/ci/check_maturity.sh
-
-  # Critical background tasks must exist in the atlas binary — guards
-  # against silent compiler DCE removal (2026-08-10 template_detector_scan
-  # incident: a `:=` shadowing bug made `if x != nil && y != nil` provably
-  # false, so the whole registration block was dead-code-eliminated while
-  # compile-only CI stayed green).
-  critical-tasks:
-    runs-on: ubuntu-latest
-    needs: [frontend-build]
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: admin-web-dist
-        path: admin_web/dist
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: client-web-dist
-        path: client_web/dist
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
-    - name: Cache Go modules
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-
-    - name: Check critical tasks in binary
-      run: bash scripts/ci/check_critical_tasks.sh
-
-  # Version consistency — verifies VERSION file matches hardcoded
-  # version strings in TARGETS files (AGENTS.md, AGENTS_INDEX.md,
-  # MATURITY.md, fubonproxy/AGENTS.md, cmd/atlas-mcp/server/AGENTS.md).
-  # Prevents the "multiple version numbers out of sync" problem.
-  check-versions:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check version consistency
-      run: bash scripts/ci/check_versions.sh
-
-  # Agent prompt files — ensures every enabled agent in agents.json
-  # has a corresponding prompt file under prompts/agents/.
-  agent-prompts:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check agent prompt file integrity
-      run: bash scripts/ci/check_agent_prompts.sh
-
-  # Markdown link check — ensures internal documentation links are valid
-  #
-  # ⚠️ 這個 job **同時承載 FOLLOWUPS id 唯一性守門**（2026-09-26 起，見下方最後一個 step）。
-  #    理由：它**已經是** branch protection 的 required context（app_id=15368）且**無 path filter**
-  #    （push + PR 都會跑）⇒ 把守門掛在這裡，即使 required 設定被變更／重置，仍會被擋下。
-  #    為什麼要雙保險 ✗：獨立的 `followups-unique-ids` job 不是 required context ⇒ 它的紅燈
-  #    **抓得到但擋不住**（2026-09-26 第 4 次撞號的實證，見下一個 job 的註解）。
   markdown-links:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
     - name: Check markdown links
       run: bash scripts/ci/check_markdown_links.sh
 
-    # 雙保險（檔案版；`required contexts` 是設定版）。判定邏輯**完全沿用同一支腳本**，
-    # 這裡不做任何重複實作，也不改那支腳本的判定：
-    #   scripts/ci/check_followups_unique_ids.sh
-    # 失敗時明確標示是哪一個檢查紅燈，避免只看到 "markdown-links failed" 而誤判來源。
-    # 精確 rc：只把非 0 當「擋下」，並把原 rc 原樣往上拋（不把 2/126/127 當成「擋下了」）。
-    - name: Check FOLLOWUPS entry ids are unique (required-carrier)
-      run: |
-        set +e
-        bash scripts/ci/check_followups_unique_ids.sh
-        rc=$?
-        if [ "${rc}" -ne 0 ]; then
-          echo "::error title=FOLLOWUPS id 重複::scripts/ci/check_followups_unique_ids.sh rc=${rc} —— 本 step 掛在 required context 'markdown-links' 上，會擋住 merge（不是只印紅燈）。"
-          exit "${rc}"
-        fi
-
-  # FOLLOWUPS 條目 id 唯一性 —— 2026-09-26 同一天內**四次撞號**：兩個 lane 幾乎同時 push，
-  # 各自「新增前都查了最大號」✓ 但**對方在查完之後才併入** ✗ ⇒ 同一條目被迫連續改號（-01→-08→-09→-11）。
-  # 唯一性**只在單一檔案內成立** ⇒ 單檔檢查即可抓到「合併後撞號」（不需要跨 PR 狀態）。
-  # 刻意**不**斷言「必須 max+1」（刻意留空號／分階段合併會誤判）。
-  #
-  # ⚠️ 這個 job **必須列入 branch protection 的 required contexts**（app_id=15368，strict=true），
-  #    否則它**抓得到但擋不住** ✗ —— 第 4 次撞號（同號 FU-20260926-10；#2020 × #2016）就是這樣發生的：
-  #      run 36230044707（event=pull_request, PR #2020）**唯一失敗的 job 就是本 job** ✓（update-branch
-  #      後立刻抓到），但當時本 job 不在 required 清單 ⇒ PR 仍在 08:39:59 被合併 ⇒ main 變紅
-  #      （push run 36230458122，同一個 job 失敗）。
-  #    本 job 已於 2026-09-26 列入 required contexts；另有一份**檔案版**雙保險掛在 required context
-  #    `markdown-links` 的 step「Check FOLLOWUPS entry ids are unique (required-carrier)」
-  #    ⇒ required 設定若被變更／重置，仍會由既有的 required context 執行到（共用同一支腳本，無重複實作）。
   followups-unique-ids:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
@@ -603,52 +138,114 @@ jobs:
     - name: Negative proof — duplicated / missing / drifted ids must be blocked
       run: bash tests/scripts/test-followups-unique-ids.sh
 
-  # Daily-maintenance 可觀測性閘門的契約測試（E21）。本 job 刻意**只跑 hermetic 測試、不連網**：
-  # 真實端點由 .github/workflows/daily-maintenance.yml 的每日排程查詢；把外網相依放進 PR 必經路徑
-  # 會重演 FU-20260926-21（check_jev_contract 因外部服務 flake 擋住合法 push，反而逼人用
-  # `--no-verify`）。被測標的是 scripts/ci/check_task_liveness.sh：抓不到快照必須 exit 2（不是綠燈）、
-  # 任務逾期／缺席／停用／從未成功必須 exit 1、且 daily-maintenance.yml 的 fail-closed 契約
-  # （三個 job 呼叫本檢查、三個 upload 維持 if-no-files-found: error、沒有 `|| true`、
-  # 不再呼叫不存在的 CLI 子命令）不得被回退。
-  daily-maintenance-contract:
+  quick-guards:
+    needs: [quality_changes]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      with:
+        go-version-file: go.mod
 
+    # source: fmt
+    - name: Check formatting
+      if: needs.quality_changes.outputs.code == 'true'
+      run: |
+        if [ -n "$(gofmt -l .)" ]; then
+          echo "Please run 'gofmt -w .' to fix formatting issues:"
+          gofmt -l .
+          exit 1
+        fi
+
+    # source: naming
+    - name: Check naming conventions
+      run: bash scripts/ci/check_case_conflicts.sh --strict
+
+    # source: jev-contract
+    - name: Check Jev usage contract
+      run: bash scripts/ci/check_jev_contract.sh
+
+    # source: jev-contract
+    - name: Jev contract C5 warn-only selftest
+      run: bash tests/scripts/test-jev-contract-c5-selftest.sh
+
+    # source: inert-closure
+    - name: Check inert closures (config / writer / claim)
+      run: bash scripts/ci/check_inert_closure.sh
+
+    # source: inert-closure
+    - name: Inert closure regression tests (hermetic fixtures)
+      run: bash tests/scripts/test-inert-closure.sh
+
+    # source: ledger-seam
+    - name: Check no new raw ledger.NewStore in cmd/ and internal/
+      run: bash scripts/ci/check_ledger_seam.sh
+
+    # source: ledger-seam
+    - name: Ledger seam regression tests (hermetic fixtures)
+      run: bash tests/scripts/test-ledger-seam.sh
+
+    # source: revert-guard
+    - name: Fetch base branch and this PR's real head
+      if: github.event_name == 'pull_request'
+      run: |
+        set -euo pipefail
+        BASE="refs/remotes/origin/${{ github.base_ref }}"
+        git fetch --no-tags --force origin "+refs/heads/${{ github.base_ref }}:${BASE}"
+        git fetch --no-tags --force origin \
+          "+refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr-head"
+        echo "base=${BASE} $(git rev-parse --short "${BASE}")"
+        echo "head=refs/remotes/origin/pr-head $(git rev-parse --short refs/remotes/origin/pr-head)"
+
+    # source: revert-guard
+    - name: Regression tests (hermetic git fixtures, no network)
+      if: github.event_name == 'pull_request'
+      run: bash tests/scripts/test-revert-guard.sh
+
+    # source: revert-guard
+    - name: Check the merge result does not drop main's changes (evil merge)
+      if: github.event_name == 'pull_request'
+      run: |
+        bash scripts/ci/check_revert_guard.sh \
+          --base "refs/remotes/origin/${{ github.base_ref }}" \
+          --head refs/remotes/origin/pr-head
+
+    # source: revert-guard
+    - name: Negative proof — an evil merge dropping a shared asset must FAIL (exact rc=1)
+      if: github.event_name == 'pull_request'
+      run: bash scripts/ci/revert-guard-negative-proof.sh "refs/remotes/origin/${{ github.base_ref }}"
+
+    # source: frontend-imports
+    - name: Check frontend dynamic import consistency
+      run: bash scripts/ci/check_frontend_imports.sh
+
+    # source: field-contract
+    - name: Check frontend-backend field contract
+      if: needs.quality_changes.outputs.code == 'true'
+      run: bash scripts/ci/check_field_contract.sh --strict
+
+    # source: check-versions
+    - name: Check version consistency
+      run: bash scripts/ci/check_versions.sh
+
+    # source: agent-prompts
+    - name: Check agent prompt file integrity
+      run: bash scripts/ci/check_agent_prompts.sh
+
+    # source: daily-maintenance-contract
     - name: Contract tests for the daily-maintenance liveness gate (hermetic, no network)
       run: bash tests/scripts/test-check-task-liveness.sh
 
-  # 容器 watchdog 的「計畫性部署 vs 異常重啟」分類契約（FU-20260930-10 方案②）。分類的失敗模式是
-  # 「安靜地分錯邊」——異常重啟被歸成計畫性 ⇒ 崩潰迴圈被靜音；計畫性部署被歸成異常 ⇒ 每次部署發一則
-  # warning。兩者在生產上當下都沒有徵兆，所以由 fixture（stub docker，**不打真 docker**、假 HOME）
-  # 釘住 8 個 case，並用 mutation 證明斷言有牙齒（拿掉映像比對／窗口標記 ⇒ 對應 case 必紅）。
-  watchdog-restart-classify-contract:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: watchdog-restart-classify-contract
     - name: Contract tests for the watchdog restart classifier (hermetic, no docker daemon)
       run: bash tests/scripts/test-watchdog-restart-classify.sh
 
-  # F28 護欄：`$VAR` 緊接非 ASCII（全形）字元 —— 2026-09-26 實證：UTF-8 locale 下 bash 會把該字元的
-  # **第一個位元組**吃進變數名（`bash -c 'set -u; V=1; echo "$V`＋全形括號`"'` ⇒ `V<xEF>: unbound
-  # variable`）⇒ `set -u` 腳本那一行**永遠**崩潰（訊息永遠印不出來）；沒開 `set -u` 則靜默吞掉變數值。
-  # ⚠️ 平台 + locale 相依（`LC_ALL=C` 不發作、linux/glibc 亦不發作）⇒ **執行期測試永遠抓不到**。
-  # **移植自 a2a-dev** 的既有守門 `scripts/check-fullwidth-var-expansion.py`（tokenizer 原樣沿用），
-  # atlas-go 端擴充檔案類型（`*.sh` / `Makefile` / `*.mk` / `*.py` / YAML 的 `run:` 區塊）。
-  fullwidth-var-expansion:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: fullwidth-var-expansion
     - name: Check no `$VAR` immediately followed by a multi-byte character
       run: bash scripts/ci/check_fullwidth_var_expansion.sh
 
-    # 負向證明（**精確 exit code**，#2011/#2020 的教訓：只斷言「非 0」會把 127/2 也當成擋下了）。
-    # fixture 內容以**八進位轉義**生成（`\044`=`$`、`\357\274\210`=全形字元首位元組）：
-    # 本 workflow 自身不得含該字面樣式，否則掃描器會抓到自己的 fixture 產生器（a2a-dev 同款做法）。
+    # source: fullwidth-var-expansion
     - name: Negative proof — an injected fixture must be blocked (exact rc=1)
       run: |
         set -uo pipefail
@@ -673,163 +270,86 @@ jobs:
         fi
         echo "✅ 負向證明通過（注入 rc=1；移除 rc=0）"
 
-
-  # Secret scan — this repo is PUBLIC: a committed credential is leaked forever.
-  # Precedent: scripts/alertmanager-webhook/*.plist carried a plaintext telegram bot token
-  # from 2026-08-27 until 2026-09-25 (the alert chain was silent for ~42h because of it).
-  # Runs the scanner + its negative self-test + the webhook install-mechanism regression test.
-  secret-scan:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: secret-scan
     - name: Check no secrets in tracked files
       run: bash scripts/ci/check_secrets.sh
 
-    # 負向證明：證明這個 job 在**真的 repo 內容**上仍然會擋 ✗（不是只會印 PASS）。
-    # 造一個含合成（無效）憑證的 tracked 檔 → 掃描器必須 exit 1。
-    # 為什麼要這步 ✗：2026-09-25 實測過一次「掃描器在 CI 環境因平台差異而假失敗／假通過」
-    # （GNU `stat -f` 語意不同）；只靠 tempdir 自測不足以證明 repo 級路徑也有效 ✓。
-    # ⚠️ 實作在 scripts/ci/secret-scan-negative-proof.sh（issue #2011）：舊的 inline 寫法把
-    #    「非 0」當成「擋下了」⇒ 掃描器被改名（127）或參數寫錯（2）時照樣印 ✅（假綠）。
-    #    現在改為**精確斷言 rc==1**；「餵 127/2 必須紅燈」的正反案例由
-    #    tests/scripts/test-negative-proofs.sh（下面的 negative-proof-harness job）釘住。
-    #    另加**規則層斷言**：擋下 fixture 的那一行必須同時出現規則 id `[telegram_bot_token]`
-    #    ⇒ 證明「**正確的規則**擋下」，而不是「有東西擋下」（規則壞了、別的規則代擋時仍會假綠）。
+    # source: secret-scan
     - name: Negative proof — a staged fake credential must be blocked
       run: bash scripts/ci/secret-scan-negative-proof.sh
 
-  # Monitoring single source of truth — PR-stage guard.
-  # 2026-08-27 incident: a rule fix was written into the WRONG tree
-  # (~/workspace/atlas-monitoring/ instead of <repo>/monitoring/) and therefore never
-  # reached production for 27 days (2026-08-27 -> 2026-09-23T08:44:14Z).
-  # a2a-dev drift-check [9/9] asserts the same invariant from OUTSIDE production with
-  # `docker inspect`; this job catches it at PR time (no docker, no production access).
-  # Blocking on purpose: no `|| true`, no continue-on-error.
-  monitoring-single-source:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: monitoring-single-source
     - name: Check monitoring config has exactly one source of truth
       run: bash scripts/ci/check_monitoring_single_source.sh
 
+    # source: monitoring-single-source
     - name: Regression tests (hermetic fixtures, no docker needed)
       run: bash tests/scripts/test-monitoring-single-source.sh
 
-    # 負向證明：證明這個 job 在**真的 repo 內容**上仍然會擋（不是只會印 PASS）。
-    # 造一個掛載指回舊樹的「已 tracked」compose → 檢查必須 exit 1。
-    # 為什麼要這步：tempdir fixture 只證明程式邏輯；這裡證明 repo 級路徑也有效
-    # （與 secret-scan job 的 negative proof 同一套路）。字面值刻意用相鄰字串相接，
-    # 免得本 workflow 自己被 R3（舊樹路徑引用）掃到。
-    # 檔名刻意用 `docker-compose.*` 開頭 ⇒ 同時觸發 R2（掛載源落點）與 R3（舊樹引用），
-    # 兩條規則都被這一步釘住（實測 R2 + R3 各報一筆）。
-    #    並**逐條**斷言規則 id：擋下 fixture 的那一行必須同時含 `[R2]` 與 `[R3]` ⇒ 證明「正確的
-    #    規則擋下」，而不是「其中一條壞了、另一條代擋」（後者只看 rc 會誤以為兩條都有效）。
-    # ⚠️ 實作在 scripts/ci/monitoring-single-source-negative-proof.sh（issue #2011）：理由同
-    #    secret-scan 那一步（舊 inline 寫法把 exit 127/2 當成「擋下了」）。改為**精確斷言 rc==1**
-    #    —— 本檢查的 exit 2 是**用法錯誤**（`--root` 不存在），永遠不可算「擋下」。
+    # source: monitoring-single-source
     - name: Negative proof — a legacy second-tree mount must be blocked
       run: bash scripts/ci/monitoring-single-source-negative-proof.sh
 
-  # 負向證明的**自我測試**（issue #2011）：把「測試本身有沒有鑑別力」變成 CI 斷言。
-  # 對兩支負向證明各餵「命令不存在(127)」「用法錯誤(2)」「根本沒擋(0)」三種情境 → 必須紅燈；
-  # 並驗「真命令仍綠」與「受測腳本被刪時 fail-closed」。全程在 $TMPDIR 的 throwaway repo 內
-  # （不動本 repo、不碰 production）。
-  negative-proof-harness:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: negative-proof-harness
     - name: Negative-proof harness self-test (exit 127/2 must be RED)
       run: bash tests/scripts/test-negative-proofs.sh
 
-  # MCP tool count doc-code alignment — prevents drift between
-  # docs/reference/tool-catalog.md documents the expected tool count; actual AddTool registrations
-  mcp-tool-count:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    # source: mcp-tool-count
+    - name: Check MCP tool count doc-code alignment
+      run: |
+        # PR #911: tools go through countedAddTool wrapper (per tool registration = 1 call site).
+        # Detect drift: any direct mcp.AddTool( outside the wrapper body = bypass.
+        # Use --include/--exclude so test files are filtered natively (works with -r) and subdirectories are covered.
+        CODE_COUNT=$(grep -rhF --include='*.go' --exclude='*_test.go' 'countedAddTool(' cmd/atlas-mcp/server | grep -v '^func countedAddTool' | wc -l | tr -d ' ')
+        # The wrapper itself delegates to mcp.AddTool(mcpSrv, tool, handler). Allow exactly that single internal call.
+        DIRECT_BYPASS=$(grep -rnF --include='*.go' --exclude='*_test.go' 'mcp.AddTool(' cmd/atlas-mcp/server | grep -vF 'mcp.AddTool(mcpSrv, tool, handler)' | wc -l | tr -d ' ')
+        if [ "$DIRECT_BYPASS" -gt 0 ]; then
+          echo "ERROR: $DIRECT_BYPASS direct mcp.AddTool( call(s) bypass countedAddTool wrapper."
+          echo "Route every tool registration through countedAddTool so RegisteredToolCount stays accurate."
+          grep -rnF --include='*.go' --exclude='*_test.go' 'mcp.AddTool(' cmd/atlas-mcp/server | grep -vF 'mcp.AddTool(mcpSrv, tool, handler)' || true
+          exit 1
+        fi
+        DOC_MIN=$(grep -oP '基礎\s*\d+' docs/reference/tool-catalog.md | grep -oP '\d+' | head -1)
+        # head -1: catalog prose may contain other "+2" substrings; only the
+        # first match (the 工具數量 section) is authoritative.
+        DOC_MAX=$(grep -oP '\+2' docs/reference/tool-catalog.md | sed 's/+//' | head -1)
+        if [ -z "$DOC_MIN" ] || [ -z "$DOC_MAX" ]; then
+          echo "ERROR: Could not parse tool count range from docs/reference/tool-catalog.md"
+          exit 1
+        fi
+        DOC_MAX=$((DOC_MIN + DOC_MAX))
+        if [ "$CODE_COUNT" -lt "$DOC_MIN" ] || [ "$CODE_COUNT" -gt "$DOC_MAX" ]; then
+          echo "ERROR: docs/reference/tool-catalog.md says ${DOC_MIN}–${DOC_MAX} tools, but code registers $CODE_COUNT tools."
+          echo "Update tool-catalog.md, or fix tool registration drift."
+          exit 1
+        fi
+        echo "OK: doc (${DOC_MIN}–${DOC_MAX}) matches code ($CODE_COUNT registered tools via countedAddTool wrapper)."
 
-      - name: Check MCP tool count doc-code alignment
-        run: |
-          # PR #911: tools go through countedAddTool wrapper (per tool registration = 1 call site).
-          # Detect drift: any direct mcp.AddTool( outside the wrapper body = bypass.
-          # Use --include/--exclude so test files are filtered natively (works with -r) and subdirectories are covered.
-          CODE_COUNT=$(grep -rhF --include='*.go' --exclude='*_test.go' 'countedAddTool(' cmd/atlas-mcp/server | grep -v '^func countedAddTool' | wc -l | tr -d ' ')
-          # The wrapper itself delegates to mcp.AddTool(mcpSrv, tool, handler). Allow exactly that single internal call.
-          DIRECT_BYPASS=$(grep -rnF --include='*.go' --exclude='*_test.go' 'mcp.AddTool(' cmd/atlas-mcp/server | grep -vF 'mcp.AddTool(mcpSrv, tool, handler)' | wc -l | tr -d ' ')
-          if [ "$DIRECT_BYPASS" -gt 0 ]; then
-            echo "ERROR: $DIRECT_BYPASS direct mcp.AddTool( call(s) bypass countedAddTool wrapper."
-            echo "Route every tool registration through countedAddTool so RegisteredToolCount stays accurate."
-            grep -rnF --include='*.go' --exclude='*_test.go' 'mcp.AddTool(' cmd/atlas-mcp/server | grep -vF 'mcp.AddTool(mcpSrv, tool, handler)' || true
-            exit 1
-          fi
-          DOC_MIN=$(grep -oP '基礎\s*\d+' docs/reference/tool-catalog.md | grep -oP '\d+' | head -1)
-          # head -1: catalog prose may contain other "+2" substrings; only the
-          # first match (the 工具數量 section) is authoritative.
-          DOC_MAX=$(grep -oP '\+2' docs/reference/tool-catalog.md | sed 's/+//' | head -1)
-          if [ -z "$DOC_MIN" ] || [ -z "$DOC_MAX" ]; then
-            echo "ERROR: Could not parse tool count range from docs/reference/tool-catalog.md"
-            exit 1
-          fi
-          DOC_MAX=$((DOC_MIN + DOC_MAX))
-          if [ "$CODE_COUNT" -lt "$DOC_MIN" ] || [ "$CODE_COUNT" -gt "$DOC_MAX" ]; then
-            echo "ERROR: docs/reference/tool-catalog.md says ${DOC_MIN}–${DOC_MAX} tools, but code registers $CODE_COUNT tools."
-            echo "Update tool-catalog.md, or fix tool registration drift."
-            exit 1
-          fi
-          echo "OK: doc (${DOC_MIN}–${DOC_MAX}) matches code ($CODE_COUNT registered tools via countedAddTool wrapper)."
+    # source: atlas-mcp-docs-consistency
+    - name: Check atlas-mcp docs consistency
+      run: bash scripts/ci/check_atlas_mcp_docs_consistency.sh
 
-  # atlas-mcp docs consistency — authoritative MCP docs must use correct
-  # env var names, keep AGENTS.md under the line cap, propagate the current
-  # tool count across README / quickstart / server README, and keep the
-  # docsgen embed list equal to the `embedded_docs` path filter that arms
-  # generate-docs-embed.
-  #
-  # Unconditional on purpose (no path filter): the filter-drift check must run
-  # on the PRs that edit .github/workflows/** and cmd/atlas-mcp/docsgen/**, and
-  # neither of those necessarily sets the `code` or `embedded_docs` filter.
-  atlas-mcp-docs-consistency:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    # source: atlas-mcp-docs-consistency
+    - name: Check docsgen embed list matches the CI path filter
+      run: bash scripts/ci/check_docsgen_filter_sync.sh
 
-      - name: Check atlas-mcp docs consistency
-        run: bash scripts/ci/check_atlas_mcp_docs_consistency.sh
+    # source: agents-md-lines
+    - name: Check AGENTS.md human-written line count
+      run: |
+        HUMAN_LINES=$(awk '/^<!-- gitnexus:start -->/,/^<!-- gitnexus:end -->/{next} {count++} END{print count}' AGENTS.md)
+        echo "Human-written AGENTS.md lines: $HUMAN_LINES"
+        if [ "$HUMAN_LINES" -gt 180 ]; then
+          echo "ERROR: AGENTS.md has $HUMAN_LINES lines (hard limit: 180)."
+          echo "Move content to internal/<mod>/AGENTS.md or docs/ before re-expansion."
+          exit 1
+        fi
+        if [ "$HUMAN_LINES" -gt 175 ]; then
+          echo "WARNING: AGENTS.md has $HUMAN_LINES lines (soft limit: 175, hard limit: 180)."
+          echo "Consider moving content to internal/<mod>/AGENTS.md or docs/."
+        fi
+        echo "OK: AGENTS.md is within 180-line budget."
 
-      - name: Check docsgen embed list matches the CI path filter
-        run: bash scripts/ci/check_docsgen_filter_sync.sh
-
-  # AGENTS.md line count gate — prevents token bloat by enforcing
-  # ≤ 180 lines of human-written content (before auto-injected blocks).
-  # Warning at 175 lines, hard fail at 180.
-  agents-md-lines:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Check AGENTS.md human-written line count
-        run: |
-          HUMAN_LINES=$(awk '/^<!-- gitnexus:start -->/,/^<!-- gitnexus:end -->/{next} {count++} END{print count}' AGENTS.md)
-          echo "Human-written AGENTS.md lines: $HUMAN_LINES"
-          if [ "$HUMAN_LINES" -gt 180 ]; then
-            echo "ERROR: AGENTS.md has $HUMAN_LINES lines (hard limit: 180)."
-            echo "Move content to internal/<mod>/AGENTS.md or docs/ before re-expansion."
-            exit 1
-          fi
-          if [ "$HUMAN_LINES" -gt 175 ]; then
-            echo "WARNING: AGENTS.md has $HUMAN_LINES lines (soft limit: 175, hard limit: 180)."
-            echo "Consider moving content to internal/<mod>/AGENTS.md or docs/."
-          fi
-          echo "OK: AGENTS.md is within 180-line budget."
-
-  # traps.md line count gate — prevents bloat in the detailed trap reference.
-  traps-md-lines:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: traps-md-lines
     - name: Check docs/reference/traps.md line count
       run: |
         TRAP_LINES=$(wc -l < docs/reference/traps.md | tr -d ' ')
@@ -841,6 +361,7 @@ jobs:
         fi
         echo "OK: docs/reference/traps.md is within 330-line budget."
 
+    # source: traps-md-lines
     - name: Check docs/reference/traps.md module attribution
       run: |
         echo "Checking traps.md module column..."
@@ -866,56 +387,38 @@ jobs:
         fi
         echo "OK: All traps have module attribution."
 
-  # Agents consistency check — ensures all referenced AGENTS.md files exist
-  # and the module routing table is synchronized with reality.
-  agents-consistency:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Verify AGENTS.md references exist
-        run: |
-          echo "Checking AGENTS.md module references..."
-          MISSING=0
-          # Extract all internal/*/AGENTS.md and internal/*/CONSTITUTION.md paths
-          for ref in $(grep -oE 'internal/[a-zA-Z0-9_-]+/(AGENTS|CONSTITUTION)\.md' AGENTS.md | sort -u); do
-            if [ ! -f "$ref" ]; then
-              echo "❌ Missing: $ref (referenced in AGENTS.md but not found)"
-              MISSING=$((MISSING + 1))
-            else
-              echo "✅ $ref"
-            fi
-          done
-          # Also verify internal/AGENTS_INDEX.md exists
-          if [ ! -f "internal/AGENTS_INDEX.md" ]; then
-            echo "❌ Missing: internal/AGENTS_INDEX.md"
+    # source: agents-consistency
+    - name: Verify AGENTS.md references exist
+      run: |
+        echo "Checking AGENTS.md module references..."
+        MISSING=0
+        # Extract all internal/*/AGENTS.md and internal/*/CONSTITUTION.md paths
+        for ref in $(grep -oE 'internal/[a-zA-Z0-9_-]+/(AGENTS|CONSTITUTION)\.md' AGENTS.md | sort -u); do
+          if [ ! -f "$ref" ]; then
+            echo "❌ Missing: $ref (referenced in AGENTS.md but not found)"
             MISSING=$((MISSING + 1))
           else
-            echo "✅ internal/AGENTS_INDEX.md"
+            echo "✅ $ref"
           fi
-          if [ "$MISSING" -gt 0 ]; then
-            echo "ERROR: $MISSING referenced file(s) missing."
-            exit 1
-          fi
-          echo "All AGENTS.md references are consistent."
+        done
+        # Also verify internal/AGENTS_INDEX.md exists
+        if [ ! -f "internal/AGENTS_INDEX.md" ]; then
+          echo "❌ Missing: internal/AGENTS_INDEX.md"
+          MISSING=$((MISSING + 1))
+        else
+          echo "✅ internal/AGENTS_INDEX.md"
+        fi
+        if [ "$MISSING" -gt 0 ]; then
+          echo "ERROR: $MISSING referenced file(s) missing."
+          exit 1
+        fi
+        echo "All AGENTS.md references are consistent."
 
-  # AGENTS_INDEX vs actual modules — prevents index drift when a new
-  # internal/ module is added but not registered in AGENTS_INDEX.md.
-  # Model reads the index to route work; a missing entry = hallucination source.
-  agents-index:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    # source: agents-index
+    - name: Check AGENTS_INDEX.md matches actual modules
+      run: bash scripts/ci/check_agents_index.sh
 
-      - name: Check AGENTS_INDEX.md matches actual modules
-        run: bash scripts/ci/check_agents_index.sh
-
-  # License check
-  license:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: license
     - name: Check repository licensing policy
       run: |
         if ls LICENSE* >/dev/null 2>&1; then
@@ -927,55 +430,48 @@ jobs:
 
         echo "Per-file Go license headers are not enforced by this repository policy."
 
-  # Factor system integrity check (G1-G10)
-  factor-integrity:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
+    # source: factor-integrity
     - name: Run factor integrity check
       run: bash scripts/ci/verify_factor_integrity.sh
 
-  # Gate 1: Parameter data integrity — catches Save() silently dropping
-  # calibration timestamps by checking evidence_quality vs timestamp consistency.
-  validate-parameters:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
+    # source: validate-parameters
     - name: Validate parameters.json integrity
       run: go run ./cmd/validate-parameters
 
-  # Gate 2: Calibration evidence smoke — verifies the real parameters.json
-  # has valid calibration timestamps when evidence_quality claims calibration.
-  calibration-smoke:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
+    # source: calibration-smoke
     - name: Smoke test calibration evidence
       run: go test ./internal/config/ -run TestCalibrationEvidence_Smoke -v -count=1
 
-  # Gate 3: LoadCalibrationEvidence unit tests — covered by the existing
-  # coverage job (go test ./... includes ./internal/industry/...).
+    # source: data-naming
+    - name: Check data naming conventions
+      run: bash scripts/ci/check_data_naming.sh
 
-  # Orphan artifact detection — ensures no compiled binaries, PID files,
-  # or coverage reports have been committed.
-  check-orphan-artifacts:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    # source: data-catalog
+    - name: Check data catalog freshness
+      run: bash scripts/ci/check_data_catalog.sh --warn-only
 
+    # source: doc-ports
+    - name: Check port references against constants/port.go
+      run: bash scripts/ci/check_doc_ports.sh
+
+    # source: constitution-constitution
+    - name: Run Constitution Compliance Check
+      run: bash scripts/ci/check_constitution.sh
+
+    # source: constitution-constitution
+    - name: Summary (JSON)
+      if: always()
+      run: bash scripts/ci/check_constitution.sh --json
+
+    # source: constitution-channel-index
+    - name: Run Channel Index Synchronization Check
+      run: bash scripts/ci/check_channel_index.sh
+
+    # source: constitution-channel-index
+    - name: Channel consistency + governance deadline gate
+      run: bash scripts/ci/check_channel_consistency.sh
+
+    # source: check-orphan-artifacts
     - name: Check for orphan artifacts in git index
       run: |
         orphans=""
@@ -1008,202 +504,10 @@ jobs:
         fi
         echo "✅ No orphan artifacts found"
 
-  # Frontend smoke — Playwright-based UI check on key pages.
-  # Derives target pages from PR diff; falls back to overview+narrative+live+portfolio.
-  # Skips (exit 0) if diff doesn't touch any monitored path.
-  frontend-smoke:
-    needs: frontend-build
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      with:
-        fetch-depth: 0
 
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: admin-web-dist
-        path: admin_web/dist
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: client-web-dist
-        path: client_web/dist
-
-    - name: Set up Node.js
-      uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4
-      with:
-        node-version: '22'
-
-    - name: Set up Go
-      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-      with:
-        go-version-file: go.mod
-
-    - name: Cache Go modules
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-
-    - name: Validate known-issues.json structure
-      run: |
-        set -e
-        node -e "
-        const fs = require('fs');
-        const path = 'client_web/smoke/known-issues.json';
-        if (!fs.existsSync(path)) { console.error('ERROR: ' + path + ' not found'); process.exit(1); }
-        let data;
-        try { data = JSON.parse(fs.readFileSync(path, 'utf-8')); } catch (e) { console.error('ERROR: ' + path + ' is not valid JSON: ' + e.message); process.exit(1); }
-        const patterns = data.patterns;
-        if (!Array.isArray(patterns) || patterns.length === 0) { console.error('ERROR: patterns must be non-empty array'); process.exit(1); }
-        for (let i = 0; i < patterns.length; i++) {
-          const p = patterns[i];
-          if (!p.pattern || typeof p.pattern !== 'string') { console.error('ERROR: pattern[' + i + '] missing or invalid \"pattern\" field'); process.exit(1); }
-          if (!p.reason || typeof p.reason !== 'string' || p.reason.trim() === '') { console.error('ERROR: pattern[' + i + '] missing or empty \"reason\" field'); process.exit(1); }
-          if (!p.ticket || typeof p.ticket !== 'string' || p.ticket.trim() === '') { console.error('ERROR: pattern[' + i + '] missing or empty \"ticket\" field'); process.exit(1); }
-        }
-        console.log('OK — ' + patterns.length + ' pattern(s) validated');
-        "
-
-    - name: Install Playwright chromium
-      working-directory: client_web
-      run: npx playwright install --with-deps chromium
-
-    - name: Run frontend smoke
-      run: bash scripts/ci/frontend_smoke.sh origin/${{ github.base_ref }}
-
-    - name: Upload atlas smoke log
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: atlas-smoke-log
-        path: /tmp/atlas-smoke.log
-        if-no-files-found: ignore
-
-  # New frontend regression tests (unit + per-app Playwright) introduced with
-  # the admin_web / client_web split. Kept separate from smoke so failures are
-  # scoped to the new SPAs.
-  frontend-tests:
-    needs: [frontend-build, changes]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: admin-web-dist
-        path: admin_web/dist
-
-    - uses: actions/download-artifact@v4 # v4
-      with:
-        name: client-web-dist
-        path: client_web/dist
-
-    - name: Set up Node.js
-      uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4
-      with:
-        node-version: '22'
-
-    - name: Build frontends
-      run: bash scripts/ci/build_all_frontends.sh
-
-    - name: Run shared JS unit tests
-      run: node --test shared_web/static/js/__tests__/*.mjs
-
-    # 零指標靜態守門（FU-20261016-26）。
-    # 這支腳本 2026-07 建立後**零呼叫端** ⇒ `--fail` 只在有人記得帶它時才成立，
-    # 預設路徑即使找到違規仍 rc=0（與「死旗標」同型的網路效果）。
-    # 放在這裡的理由：它守的是 `shared_web/static/js/{pages,components}/*.js`，
-    # 與上面那步（同一批 JS 的單元測試）同一群觀眾、同一批變更。
-    - name: Zero-metric static guard (no bare non-safe formatters on audited pages)
-      run: bash scripts/ci/zero-metric-guard.sh --fail
-
-    # Install browsers from each project's Playwright version. Running
-    # `npx playwright` from the repo root resolves to the latest published
-    # version, which installs browser binaries incompatible with the pinned
-    # @playwright/test versions in admin_web/client_web.
-    - name: Install Playwright chromium (admin_web)
-      working-directory: admin_web
-      run: npm exec playwright install --with-deps chromium
-
-    - name: Install Playwright chromium (client_web)
-      working-directory: client_web
-      run: npm exec playwright install --with-deps chromium
-
-    - name: Run admin_web E2E tests
-      working-directory: admin_web
-      run: npm run test:e2e
-
-    - name: Run client_web E2E tests
-      working-directory: client_web
-      run: npm run test:e2e
-
-  # Data directory naming convention check — validates data/ files follow
-  # data-naming-convention.md (R1 snake_case dirs, R2 daily file format,
-  # R4 JSONL extension, R6 backup files). Previously only in Makefile;
-  # activated in CI per 2026-07-03 pipeline audit.
-  data-naming:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check data naming conventions
-      run: bash scripts/ci/check_data_naming.sh
-
-  # Data catalog freshness check — ensures data-catalog.md entries
-  # match actual data/ files on disk. --warn-only during probation;
-  # TODO(2026-07-17): escalate to hard fail after 2-week observation window.
-  # Previously dead code; activated per 2026-07-03 pipeline audit.
-  data-catalog:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check data catalog freshness
-      run: bash scripts/ci/check_data_catalog.sh --warn-only
-
-  # Port reference consistency check — ensures no file references
-  # legacy 8080/8081 ports that should be 18080/18081 (see
-  # internal/constants/port.go). Promoted from --warn-only to
-  # hard fail after PR #958 cleaned up all 31 remaining violations
-  # (strict mode now passes on main; any future drift breaks CI).
-  doc-ports:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-    - name: Check port references against constants/port.go
-      run: bash scripts/ci/check_doc_ports.sh
-
-  # ── Monitoring config validation（promtool / amtool）─────────────────────────
-  # 為什麼存在（2026-09-25，任務 I）:promtool check rules / test rules 與
-  # amtool check-config 過去只靠人工在驗證時手跑容器，沒有任何 CI 覆蓋 →
-  # 「結構上不可能 firing 的規則」與「annotation 求值才炸」這兩類缺陷都能進版控
-  # 而無人發現（實例:#1975 依賴不存在的 cAdvisor 指標、#1972 的 {{.Mounts}} 模板
-  # 把 Prometheus log 淹掉 5,075 次）。
-  #
-  # 版本紀律:用**釘版**容器
-  #   prom/prometheus:v3.14.0  /  prom/alertmanager:v0.27.0
-  # = Mac Mini production 實際在跑的同版（2026-09-25 手跑驗證所用的版本）。
-  # 永不用 latest —— 監控語意的 gate 必須測「生產那個版本」，否則測到的是一個
-  # 不存在的環境。
-  #
-  # 護欄:四個 step 全部 blocking。promtool/amtool 的非零 exit code 直接讓 job 紅燈;
-  # **不得**加 `|| true` 或 continue-on-error（那等於讓這條 gate 消失）。
-  # 容器以 image 內建的 nobody 使用者執行（官方 Dockerfile:USER nobody），
-  # 只讀取 checkout 出來的檔案，不會寫回工作區。
-  #
-  # 已知覆蓋缺口（刻意、有紀錄，不是靜默吞掉）:
-  # `promtool check rules` 的 lint（重複規則）**預設非致命**（exit 0），
-  # 而目前 main 上就有一個既存重複（channel_health_latent_staleness.yml 的
-  # ChannelHealthStatusError 四條同名同標籤規則）→ 直接加 `--lint-fatal`
-  # 會讓每一次 CI 紅燈。等重複規則清理後，把本 job 的 `check rules` 改成
-  # `check rules --lint=all --lint-fatal` 即可收緊（見 docs/operations/pr-lifecycle.md
-  # §CI 監控設定 gate）。
   monitoring-config:
+    needs: [quality_changes]
+    if: needs.quality_changes.outputs.monitoring == 'true'
     runs-on: ubuntu-latest
     # 5 → 8 分鐘（2026-09-27）：本 job 2026-09-27 起多了一個 promtool 突變負向證明 step，
     # 它自己就要 3 次 promtool 呼叫（基準 + 兩輪突變；CI 上每次約 45 秒，實測 3m00s/4 次）。

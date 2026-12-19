@@ -1,0 +1,86 @@
+#!/bin/sh
+# pre-push — go-member push 前強制檢查 (2026-08-21 強化)
+# 1. .env 真值保護 (既有)
+# 2. CI 檢查: 若本次 push 的 ref 有未跑 make ci-full 的變更 → 擋下
+# 3. main 直接 push 警告
+set -e
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+
+# ─────────────────────────────────────────────
+# 1. .env 真值檢查 (既有, 2026-08-06)
+# ─────────────────────────────────────────────
+BLOCKED=0
+for f in $(git ls-files 2>/dev/null | grep -E "(^|/)\.env(\..*)?$|\.env\." ); do
+  case "$f" in
+    *.example|*.ports|*.ports.example|*next-env.d.ts) continue ;;
+  esac
+  if git show HEAD:"$f" 2>/dev/null | grep -qE "=([A-Za-z0-9]{16,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,})"; then
+    echo "⚠️  BLOCKED: $f 含真值 key,禁止 push。請先移除並 git rm --cached。"
+    BLOCKED=1
+  fi
+done
+
+# ─────────────────────────────────────────────
+# 2. main 直接 push 警告 (不擋, 但提醒)
+# ─────────────────────────────────────────────
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "⚠️  直接 push 到 main。依 CONTRIBUTING.md 規矩, 應走 branch → PR → make ci-full → merge。"
+    echo "    若這是 hotfix 且已跑 make ci-full, 可繼續; 否則建議中止 (Ctrl-C) 改走 PR。"
+  fi
+done
+
+# ─────────────────────────────────────────────
+# 3. CI stamp 檢查: push 前必須有 make ci-full 通過的 stamp
+#    時間戳: .git/ci-full.stamp (make ci-full 成功時 touch)
+#    規則: push 時若 HEAD commit 晚於 stamp 時間 → 擋下
+# ─────────────────────────────────────────────
+# git rev-parse --git-dir 相容 worktree(其 .git 是檔案;stamp 在各自 gitdir)
+STAMP_FILE="$(git rev-parse --git-dir 2>/dev/null)/ci-full.stamp"
+HEAD_TIME=$(git show -s --format=%ct HEAD 2>/dev/null || echo 0)
+
+# 只有有 code 變更時才要求 (docs 除外)
+CHANGED_FILES=$(git diff --name-only HEAD^ HEAD 2>/dev/null || echo "")
+
+NEEDS_CI=0
+if [ -n "$CHANGED_FILES" ]; then
+  # 檢查是否有非 docs 變更
+  for f in $CHANGED_FILES; do
+    case "$f" in
+      *.md|CONTRIBUTING.md|Makefile) continue ;;
+      *) NEEDS_CI=1; break ;;
+    esac
+  done
+fi
+
+if [ "$NEEDS_CI" = "1" ]; then
+  if [ ! -f "$STAMP_FILE" ]; then
+    echo ""
+    echo "❌ BLOCKED: 尚未跑 make ci-full!"
+    echo "   依 CONTRIBUTING.md 規矩, push 前必須先跑完整 CI。"
+    echo ""
+    echo "   解法:"
+    echo "     make ci-full            # 完整 CI (SSOT + typecheck + lint + test + build + smoke)"
+    echo "     touch .git/ci-full.stamp # 或 ci-full 成功時自動寫"
+    echo ""
+    echo "   若你已跑過但 stamp 遺失, 重跑一次 make ci-full 即可。"
+    echo "   (緊急狀況可用 git push --no-verify, 但 PR review 會抓)"
+    exit 1
+  fi
+
+  STAMP_TIME=$(stat -f %m "$STAMP_FILE" 2>/dev/null || stat -c %Y "$STAMP_FILE" 2>/dev/null || echo 0)
+  if [ "$STAMP_TIME" -lt "$HEAD_TIME" ]; then
+    echo ""
+    echo "❌ BLOCKED: 自上次 make ci-full 之後有新 commit, CI 未重跑!"
+    echo "   最後 ci-full: $(date -r $STAMP_TIME 2>/dev/null || echo unknown)"
+    echo "   最新 commit:  $(git log -1 --format='%h %s')"
+    echo ""
+    echo "   解法: make ci-full (完成後會更新 stamp)"
+    echo "   (緊急: git push --no-verify, 但會被 review 抓)"
+    exit 1
+  fi
+fi
+
+[ "$BLOCKED" -eq 0 ] || { echo "pre-push 攔截完成,未推送。"; exit 1; }
+exit 0

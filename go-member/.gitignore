@@ -1,0 +1,21 @@
+node_modules/
+dist/
+*.log
+.env
+.env.local
+.env.*.local
+coverage/
+.drizzle/
+.vscode/
+.idea/
+*.tsbuildinfo
+.env.test
+
+# CodeGraph local index (tool-generated, not source)
+.codegraph/
+
+# MTProto 登入驗證碼流程的跨程序 state(內含 phoneCodeHash,勿 commit)
+.mtproto-login-state.json
+
+# 品牌 logo 等 runtime 上傳檔(由 seed/admin 寫入,非 source)
+uploads/

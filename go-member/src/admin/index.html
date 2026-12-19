@@ -1,0 +1,4180 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ATLAS-GO 管理後台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+:root {
+    /* === Atlas palette (oklch) ============================================ */
+    --background: oklch(15.87% .0091 264.3);
+    --foreground: oklch(96.53% .0069 247.9);
+    --surface: oklch(19.98% .0129 264.2);
+    --surface-raised: oklch(23.36% .0131 258.4);
+    --card: var(--surface);
+    --card-foreground: var(--foreground);
+
+    --primary: oklch(77.17% .135 236.2);          /* 天青 (sky / cyan) */
+    --primary-foreground: var(--background);
+    --accent: var(--primary);
+    --accent-foreground: var(--background);
+
+    --secondary: oklch(26.81% .016 264.3);
+    --secondary-foreground: var(--foreground);
+    --muted: oklch(26.81% .016 264.3);
+    --muted-foreground: oklch(81.47% .0215 248.1);
+
+    --destructive: oklch(63.68% .2078 25.3);       /* 朱砂 (cinnabar) */
+    --destructive-foreground: var(--foreground);
+
+    --gold: oklch(76.86% .1647 70.1);              /* 燈塔金 (lighthouse gold) */
+    --gold-soft: oklch(85% .12 80);
+    --jade: oklch(54% .07 165);                    /* jade — stat保留 */
+    --ink: oklch(35% .04 250);
+
+    --border: oklch(28.3% .0187 258.4);
+    --input: oklch(100% 0 0/.12);
+    --ring: oklch(77.17% .135 236.2/.45);
+
+    /* === Typography ======================================================== */
+    --font-display: "Noto Serif TC", "Songti TC", serif;
+    --font-body: "Noto Sans TC", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* === Geometry ========================================================== */
+    --radius: 0.75rem;
+    --radius-sm: 0.5rem;
+    --radius-md: 0.75rem;
+    --radius-lg: 1rem;
+    --radius-2xl: calc(var(--radius) + 8px);
+
+    /* === Shadows =========================================================== */
+    --shadow-sm: 0 1px 3px oklch(0% 0 0/.3), 0 1px 2px -1px oklch(0% 0 0/.3);
+    --shadow-md: 0 4px 12px oklch(0% 0 0/.4);
+    --shadow-lg: 0 8px 24px oklch(0% 0 0/.5);
+    --shadow-panel: 0 24px 60px -32px oklch(0% 0 0/.75);
+    --shadow-glow: 0 0 0 1px oklch(77.17% .135 236.2/.22),
+                   0 18px 60px -24px oklch(77.17% .135 236.2/.35);
+
+    /* === Atlas gradients =================================================== */
+    --gradient-hero: radial-gradient(900px 520px at 82% 12%, oklch(77.17% .135 236.2/.10), transparent 70%),
+                     linear-gradient(180deg, oklch(19.98% .0129 264.2) 0%, oklch(15.87% .0091 264.3) 100%);
+    --gradient-gold: linear-gradient(100deg, oklch(90% .09 220) 0%, oklch(77.17% .135 236.2) 50%, oklch(68% .13 245) 100%);
+    --gradient-rule: linear-gradient(90deg, transparent, oklch(77.17% .135 236.2/.4), transparent);
+
+    /* === Back-compat aliases (舊 .var() 仍可讀) ============================= */
+    --bg-primary: var(--background);
+    --bg-secondary: var(--surface);
+    --bg-tertiary: var(--surface-raised);
+    --bg-elevated: oklch(26.81% .016 264.3);
+    --border-color: var(--border);
+    --text-primary: var(--foreground);
+    --text-secondary: var(--muted-foreground);
+    --text-muted: oklch(60% .01 248);
+    --accent-gold: var(--gold);
+    --accent-gold-hover: oklch(80% .17 75);
+    --accent-jade: var(--jade);
+    --accent-cinnabar: var(--destructive);
+    --accent-ink: var(--ink);
+  }
+
+  /* === Atlas background stage (dashboard 同款) ============================ */
+  .atlas-bg {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(600px 400px at 75% 20%, oklch(77.17% .135 236.2/.08), transparent 70%),
+                radial-gradient(500px 300px at 25% 80%, oklch(76.86% .1647 70.1/.05), transparent 70%);
+    z-index: 0;
+  }
+  .atlas-shade {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(1000px 640px at 75% 25%,
+ transparent 0%,
+                  color-mix(in oklab, var(--background) 14%, transparent) 32%,
+                  color-mix(in oklab, var(--background) 42%, transparent) 64%,
+                  var(--background) 100%);
+    z-index: 0;
+  }
+  .lighthouse-rule { background: var(--gradient-rule); height: 1px; margin: 1rem 0; }
+  .text-gold-gradient {
+    background-image: var(--gradient-gold);
+    color: transparent;
+    -webkit-background-clip: text;
+            background-clip: text;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { min-height: 100vh; }
+  body {
+    font-family: var(--font-body);
+    background: var(--background);
+    color: var(--foreground);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    position: relative;
+  }
+  body > * { position: relative; z-index: 1; }
+
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -.01em; }
+  ::selection { background: oklch(77.17% .135 236.2/.35); color: var(--foreground); }
+
+  input, textarea, select, button { font-family: inherit; }
+  input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: .6; }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--background); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+  /* ===== Login Page ======================================================== */
+  .login-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--background);
+    position: relative;
+    overflow: hidden;
+  }
+  .login-page::before {
+    content: '';
+    position: absolute; inset: -50% -50% -50% -50%;
+    width: 200%; height: 200%;
+    background:
+      radial-gradient(circle at 30% 50%, oklch(77.17% .135 236.2/.05) 0%, transparent 50%),
+      radial-gradient(circle at 70% 80%, oklch(76.86% .1647 70.1/.04) 0%, transparent 50%);
+    animation: slowRotate 60s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes slowRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .login-container {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 420px;
+    padding: 48px 40px;
+    background: color-mix(in oklab, var(--surface) 75%, transparent);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-panel), var(--shadow-glow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .login-logo { text-align: center; margin-bottom: 40px; }
+  .login-logo h1 {
+    font-family: var(--font-display);
+    font-size: 30px; font-weight: 700;
+    background-image: var(--gradient-gold);
+    color: transparent;
+    -webkit-background-clip: text;
+            background-clip: text;
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+  }
+  .login-logo p {
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+  }
+
+  .form-group { margin-bottom: 24px; }
+  .form-group label {
+    display: block; margin-bottom: 8px;
+    font-size: 12px; font-weight: 500;
+    color: var(--muted-foreground);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .form-group input {
+    width: 100%; padding: 14px 16px;
+    background: oklch(100% 0 0/.04);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--foreground);
+    font-size: 15px;
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+  }
+  .form-group input:hover { border-color: oklch(77.17% .135 236.2/.3); }
+  .form-group input:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: oklch(100% 0 0/.06);
+    box-shadow: 0 0 0 3px oklch(77.17% .135 236.2/.15);
+  }
+
+  /* Primary button — atlas btn-gold */
+  .btn {
+    width: 100%;
+    padding: 14px 24px;
+    background-image: linear-gradient(100deg, var(--gold-soft) 0%, var(--gold) 55%, oklch(68% .15 62) 100%);
+    color: oklch(19% .02 70);
+    border: none;
+    border-radius: var(--radius);
+    font-size: 15px; font-weight: 700;
+    cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 0 1px var(--gold), 0 14px 44px -16px var(--gold), 0 0 60px -30px var(--gold-soft);
+  }
+  .btn:hover {
+    box-shadow: 0 0 0 1px var(--gold), 0 18px 50px -14px var(--gold), 0 0 80px -20px var(--gold-soft);
+    transform: translateY(-1px);
+  }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  .error-message {
+    padding: 12px 16px;
+    background: oklch(63.68% .2078 25.3/.10);
+    border: 1px solid oklch(63.68% .2078 25.3/.20);
+    border-radius: var(--radius);
+    color: var(--destructive);
+    font-size: 14px;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .error-message.show { display: block; }
+
+  /* ===== Dashboard Layout ================================================== */
+  .dashboard { display: none; min-height: 100vh; }
+  .dashboard.active { display: flex; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 260px;
+    background: color-mix(in oklab, var(--surface) 88%, transparent);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: fixed; left: 0; top: 0; bottom: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform .3s ease;
+  }
+  .sidebar-header {
+    padding: 28px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-header h2 {
+    font-family: var(--font-display);
+    font-size: 22px; font-weight: 700;
+    background-image: var(--gradient-gold);
+    color: transparent;
+    -webkit-background-clip: text;
+            background-clip: text;
+    letter-spacing: 2px;
+  }
+  .sidebar-header p {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+  }
+  .sidebar-nav { flex: 1; padding: 16px 12px; overflow-y: auto; }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+    color: var(--muted-foreground);
+    font-size: 14px; font-weight: 500;
+    margin-bottom: 4px;
+    border: 1px solid transparent;
+  }
+  .nav-item:hover {
+    background: oklch(100% 0 0/.04);
+    color: var(--foreground);
+  }
+  .nav-item.active {
+    background: oklch(77.17% .135 236.2/.10);
+    color: oklch(85% .12 220); /* atlas primary-soft */
+    border-color: oklch(77.17% .135 236.2/.25);
+ box-shadow: var(--shadow-glow);
+  }
+  .nav-item svg { width: 20px; height: 20px; opacity: .7; }
+  .nav-item.active svg { opacity: 1; }
+
+  .sidebar-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+  }
+  .user-info { display: flex; align-items: center; gap: 12px; }
+  .user-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background-image: linear-gradient(135deg, var(--gold-soft), var(--gold));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    color: oklch(19% .02 70);
+    font-size: 14px;
+  }
+  .user-details { flex: 1; }
+  .user-name { font-size: 14px; font-weight: 500; color: var(--foreground); }
+  .user-role {
+    font-family: var(--font-mono);
+    font-size: 10px; color: var(--text-muted);
+    letter-spacing: 0.2em; text-transform: uppercase;
+  }
+  .logout-btn {
+    background: none; border: none;
+    color: var(--text-muted); cursor: pointer;
+    padding: 6px; border-radius: var(--radius);
+    transition: color .2s ease, background-color .2s ease;
+  }
+  .logout-btn:hover {
+    color: var(--destructive);
+    background: oklch(63.68% .2078 25.3/.10);
+  }
+
+  /* Main content */
+  .main-content {
+    flex: 1;
+    margin-left: 260px;
+    padding: 32px;
+    max-width: calc(100% - 260px);
+  }
+
+  .page-header { margin-bottom: 32px; }
+  .page-header h1 {
+    font-family: var(--font-display);
+    font-size: 30px; font-weight: 700;
+    color: var(--foreground);
+    margin-bottom: 8px;
+    letter-spacing: -.01em;
+  }
+  .page-header p {
+    color: var(--muted-foreground);
+    font-size: 14px;
+  }
+
+  /* Stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+  .stat-card {
+    background: color-mix(in oklab, var(--surface) 70%, transparent);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 24px;
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    position: relative; overflow: hidden;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--gold-soft), var(--gold), var(--primary));
+    opacity: 0;
+    transition: opacity .2s ease;
+  }
+  .stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md), var(--shadow-glow);
+    border-color: oklch(77.17% .135 236.2/.35);
+  }
+  .stat-card:hover::before { opacity: 1; }
+  .stat-card.jade::before { background: linear-gradient(90deg, transparent, var(--jade), transparent); }
+  .stat-card.jade:hover { border-color: oklch(54% .07 165/.45); }
+  .stat-card.cinnabar::before { background: linear-gradient(90deg, transparent, var(--destructive), transparent); }
+  .stat-card.cinnabar:hover { border-color: oklch(63.68% .2078 25.3/.45); }
+
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 8px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+  }
+  .stat-value {
+    font-family: var(--font-display);
+    font-size: 32px; font-weight: 700;
+    color: var(--foreground);
+    margin-bottom: 4px;
+  }
+  .stat-change {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--jade);
+    letter-spacing: 0.1em;
+  }
+
+  /* Data table */
+  .data-table-container {
+    background: color-mix(in oklab, var(--surface) 70%, transparent);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .table-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-header h3 {
+    font-family: var(--font-display);
+    font-size: 18px; font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .search-box {
+    display: flex; align-items: center; gap: 8px;
+    background: oklch(100% 0 0/.04);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    width: 280px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  .search-box:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px oklch(77.17% .135 236.2/.15);
+  }
+  .search-box input {
+    background: none; border: none;
+    color: var(--foreground);
+    font-size: 14px;
+    width: 100%; outline: none;
+  }
+
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th {
+    text-align: left;
+    padding: 14px 24px;
+    font-family: var(--font-mono);
+    font-size: 11px; font-weight: 600;
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-raised);
+  }
+  .data-table td {
+    padding: 16px 24px;
+    font-size: 14px;
+    color: var(--foreground);
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table tr:hover td {
+    background: oklch(77.17% .135 236.2/.04);
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center;
+    padding: 4px 12px;
+    border-radius: 100px;
+    font-family: var(--font-mono);
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+  .badge-gold {
+    background: oklch(76.86% .1647 70.1/.15);
+    color: var(--gold);
+    border-color: oklch(76.86% .1647 70.1/.30);
+  }
+  .badge-jade {
+    background: oklch(54% .07 165/.15);
+    color: var(--jade);
+    border-color: oklch(54% .07 165/.30);
+  }
+  .badge-muted {
+    background: oklch(100% 0 0/.06);
+    color: var(--muted-foreground);
+    border-color: var(--border);
+  }
+  .badge-cinnabar {
+    background: oklch(63.68% .2078 25.3/.15);
+    color: var(--destructive);
+    border-color: oklch(63.68% .2078 25.3/.30);
+  }
+
+  /* Pagination */
+  .pagination {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+  }
+  .pagination-info {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .pagination-buttons { display: flex; gap: 8px; }
+  .page-btn {
+    padding: 8px 16px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--foreground);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color .2s ease, border-color .2s ease;
+  }
+  .page-btn:hover:not(:disabled) {
+    background: var(--bg-elevated);
+    border-color: var(--primary);
+  }
+  .page-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .page-btn.active {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+
+  /* Loading */
+  .loading-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: oklch(15.87% .0091 264.3/.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 1000;
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 16px;
+  }
+  .loading-overlay.active { display: flex; }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text {
+    font-family: var(--font-mono);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+  }
+
+  /* Page sections */
+  .page-section { display: none; }
+  .page-section.active { display: block; }
+
+  /* Filters */
+  .filters { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .filter-select {
+    padding: 10px 36px 10px 14px;
+    background: oklch(100% 0 0/.04);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--foreground);
+    font-size: 14px;
+    cursor: pointer; outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a3b3c6' viewBox='0 0 24 24'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+  .filter-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px oklch(77.17% .135 236.2/.15);
+  }
+  .filter-select option { background: var(--surface); color: var(--foreground); }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .main-content { margin-left: 0; max-width: 100%; padding: 20px; }
+    .stats-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ===== Modal ============================================================= */
+  .modal-backdrop {
+    display: none;
+    position: fixed; inset: 0;
+    background: oklch(15.87% .0091 264.3/.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 2000;
+    align-items: center; justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    transition: opacity .3s ease;
+  }
+  .modal-backdrop.active { display: flex; opacity: 1; }
+
+  .modal-container {
+    background: color-mix(in oklab, var(--surface) 90%, transparent);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-panel), var(--shadow-glow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    width: 100%; max-width: 600px;
+    max-height: 90vh; overflow: hidden;
+    display: flex; flex-direction: column;
+    transform: scale(.95) translateY(10px);
+    transition: transform .3s ease;
+  }
+  .modal-backdrop.active .modal-container { transform: scale(1) translateY(0); }
+  .modal-container.wide { max-width: 800px; }
+
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 24px 28px 0;
+  }
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 22px; font-weight: 700;
+    color: var(--foreground);
+    letter-spacing: 1px;
+  }
+  .modal-close {
+    background: none; border: none;
+    color: var(--text-muted); cursor: pointer;
+    padding: 6px; border-radius: var(--radius);
+    transition: color .2s ease, background-color .2s ease;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-close:hover {
+    color: var(--destructive);
+    background: oklch(63.68% .2078 25.3/.10);
+  }
+
+  .modal-body { padding: 20px 28px; overflow-y: auto; flex: 1; }
+  .modal-footer {
+    display: flex; justify-content: flex-end; gap: 12px;
+    padding: 16px 28px 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  .modal-btn {
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, color .2s ease, border-color .2s ease;
+    border: none;
+    letter-spacing: 0.3px;
+  }
+  .modal-btn:hover { transform: translateY(-1px); }
+
+  .modal-btn-primary {
+    background-image: linear-gradient(100deg, var(--gold-soft) 0%, var(--gold) 55%, oklch(68% .15 62) 100%);
+    color: oklch(19% .02 70);
+    box-shadow: 0 0 0 1px var(--gold), 0 14px 44px -16px var(--gold);
+  }
+  .modal-btn-primary:hover {
+    box-shadow: 0 0 0 1px var(--gold), 0 18px 50px -14px var(--gold);
+  }
+  .modal-btn-secondary {
+    background: var(--surface-raised);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+  }
+  .modal-btn-secondary:hover {
+    background: var(--bg-elevated);
+    color: var(--foreground);
+    border-color: var(--primary);
+  }
+  .modal-btn-danger {
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+  }
+  .modal-btn-danger:hover {
+    background: oklch(58% .2078 25.3);
+    box-shadow: 0 4px 12px oklch(63.68% .2078 25.3/.35);
+  }
+
+  /* Table action buttons (啟用/刪除等) */
+  .btn-action {
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12px; font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
+    color: var(--foreground);
+    transition: transform .15s ease, background-color .2s ease, border-color .2s ease, color .2s ease;
+  }
+  .btn-action:hover { transform: translateY(-1px); }
+  .btn-action.btn-primary {
+    background: oklch(77.17% .135 236.2/.12);
+    color: oklch(85% .12 220);
+    border-color: oklch(77.17% .135 236.2/.35);
+  }
+  .btn-action.btn-primary:hover {
+    background: oklch(77.17% .135 236.2/.22);
+    border-color: var(--primary);
+  }
+  .btn-action.btn-warning {
+    background: rgba(245, 158, 11, 0.18);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+  }
+  .btn-action.btn-warning:hover {
+    background: rgba(245, 158, 11, 0.3);
+  }
+  .btn-action.btn-danger {
+    background: oklch(63.68% .2078 25.3/.10);
+    color: var(--destructive);
+    border-color: oklch(63.68% .2078 25.3/.30);
+  }
+  .btn-action.btn-danger:hover {
+    background: oklch(63.68% .2078 25.3/.20);
+    border-color: var(--destructive);
+  }
+
+  /* Detail view */
+  .detail-section { margin-bottom: 24px; }
+  .detail-section-title {
+    font-family: var(--font-mono);
+    font-size: 11px; font-weight: 600;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 24px;
+  }
+  .detail-item { display: flex; flex-direction: column; gap: 4px; }
+  .detail-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .detail-value {
+    font-size: 14px;
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  .detail-value code {
+    background: var(--surface-raised);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--primary);
+  }
+  .detail-value .badge { font-size: 10px; padding: 3px 10px; }
+
+  /* Form rows */
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .form-group-modal { margin-bottom: 16px; }
+  .form-group-modal:last-child { margin-bottom: 0; }
+  .form-group-modal label {
+    display: block; margin-bottom: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px; font-weight: 600;
+    color: var(--muted-foreground);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .form-group-modal input,
+  .form-group-modal select,
+  .form-group-modal textarea {
+    width: 100%;
+    padding: 10px 14px;
+    background: oklch(100% 0 0/.04);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--foreground);
+    font-size: 14px;
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+    outline: none;
+    font-family: inherit;
+  }
+  .form-group-modal input:focus,
+  .form-group-modal select:focus,
+  .form-group-modal textarea:focus {
+    border-color: var(--primary);
+    background: oklch(100% 0 0/.06);
+    box-shadow: 0 0 0 3px oklch(77.17% .135 236.2/.15);
+  }
+  .form-group-modal select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a3b3c6' viewBox='0 0 24 24'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+  }
+  .form-group-modal select option { background: var(--surface); color: var(--foreground); }
+  .form-group-modal textarea { resize: vertical; min-height: 80px; }
+  .form-hint {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    letter-spacing: 0.1em;
+  }
+  .form-error {
+    font-size: 12px;
+    color: var(--destructive);
+    margin-top: 4px;
+    display: none;
+  }
+  .form-error.show { display: block; }
+
+  /* Confirm modal */
+  .confirm-icon {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: oklch(63.68% .2078 25.3/.10);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 20px;
+    border: 1px solid oklch(63.68% .2078 25.3/.25);
+  }
+  .confirm-icon svg { width: 28px; height: 28px; color: var(--destructive); }
+  .confirm-text {
+    text-align: center;
+    font-size: 15px;
+    color: var(--foreground);
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+  .confirm-subtext {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+  }
+  .confirm-body { padding: 32px 28px 16px; }
+
+  /* User header in modal */
+  .modal-user-header {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 24px; padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-user-avatar {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background-image: linear-gradient(135deg, var(--gold-soft), var(--gold));
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display);
+    font-size: 24px; font-weight: 700;
+    color: oklch(19% .02 70);
+  }
+  .modal-user-info h3 {
+    font-family: var(--font-display);
+    font-size: 20px; font-weight: 700;
+    color: var(--foreground);
+    margin-bottom: 4px;
+  }
+  .modal-user-info p {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted-foreground);
+    letter-spacing: 0.1em;
+  }
+
+</style>
+</head>
+<body>
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <div class="loading-text">載入中...</div>
+  </div>
+
+  <!-- Login Page -->
+  <div class="login-page" id="loginPage">
+    <div class="login-container">
+      <div class="login-logo">
+        <h1>ATLAS-GO</h1>
+        <p>Membership · IdP · atlas-mcp</p>
+      </div>
+      <div class="error-message" id="loginError"></div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label>帳號 / 信箱</label>
+          <!-- 審計 PR-4:移除硬編碼管理員帳密(原始碼曝光憑證) -->
+          <input type="text" id="loginEmail" placeholder="admin" required>
+        </div>
+        <div class="form-group">
+          <label>密碼</label>
+          <div style="position: relative;">
+            <input type="password" id="loginPassword" placeholder="輸入密碼" required style="padding-right: 44px;">
+            <button type="button" id="togglePassword" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;">
+              <svg id="eyeIcon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="eyeOffIcon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn" id="loginBtn">登入</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="dashboard" id="dashboard">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2>ATLAS-GO</h2>
+        <p>Membership Admin · v1.0</p>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-item active" data-page="overview">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+          <span>概覽</span>
+        </div>
+        <div class="nav-item" data-page="users">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <span>會員管理</span>
+        </div>
+        <div class="nav-item" data-page="orders">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h18v18H3V3zm4 4h10M7 11h10M7 15h6"/></svg>
+          <span>訂單管理</span>
+        </div>
+        <div class="nav-item" data-page="oauth">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          <span>OAuth 客戶端</span>
+        </div>
+        <div class="nav-item" data-page="sessions">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          <span>活躍會話</span>
+        </div>
+        <div class="nav-item" data-page="roles">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          <span>角色管理</span>
+        </div>
+        <div class="nav-item" data-page="religions">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+          <span>宗教信仰</span>
+        </div>
+        <div class="nav-item" data-page="membershipTiers">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+          <span>會員等級</span>
+        </div>
+        <div class="nav-item" data-page="platformBindings">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          <span>平台綁定</span>
+        </div>
+        <div class="nav-item" data-page="vipRooms">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-5.13a4 4 0 11-8 0 4 4 0 018 0zm6 0a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>VIP 房管理</span>
+        </div>
+        <div class="nav-item" data-page="settings">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>收款與客服設定</span>
+        </div>
+        <div class="nav-item" data-page="logos">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <span>品牌資源</span>
+        </div>
+        <div class="nav-item" data-page="channelKeys">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          <span>資料通道 Keys</span>
+        </div>
+        <a class="nav-item" href="https://atlas.goluck.uk/admin/home" target="_self">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z"/></svg>
+          <span>台股觀測後台</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div class="user-avatar" id="userAvatar">A</div>
+          <div class="user-details">
+            <div class="user-name" id="userName">Admin</div>
+            <div class="user-role">管理員</div>
+          </div>
+          <button class="logout-btn" id="logoutBtn" title="登出">
+            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Overview Page -->
+      <div class="page-section active" id="overviewPage">
+        <div class="page-header">
+          <h1>儀表板概覽</h1>
+          <p>查看系統整體運行狀態與關鍵指標</p>
+        </div>
+        <div class="stats-grid" id="statsGrid">
+          <!-- Stats will be loaded here -->
+        </div>
+      </div>
+
+      <!-- Users Page -->
+      <div class="page-section" id="usersPage">
+        <div class="page-header">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h1>會員管理</h1>
+              <p>管理所有註冊用戶與其會員狀態</p>
+            </div>
+            <button class="btn" id="btnCreateUser" style="width: auto; padding: 10px 20px;">+ 新增會員</button>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="search-box">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="userSearch" placeholder="搜尋電子郵件...">
+          </div>
+          <select class="filter-select" id="roleFilter">
+            <option value="">所有角色</option>
+            <option value="user">用戶</option>
+            <option value="admin">管理員</option>
+          </select>
+          <select class="filter-select" id="tierFilter">
+            <option value="">所有等級</option>
+            <option value="free">免費</option>
+            <option value="basic">基本</option>
+            <option value="pro">專業</option>
+            <option value="platinum">尊榮</option>
+          </select>
+        </div>
+        <div class="data-table-container">
+          <table class="data-table" id="usersTable">
+            <thead>
+              <tr>
+                <th>電子郵件</th>
+                <th>顯示名稱</th>
+                <th>角色</th>
+                <th>會員等級</th>
+                <th>驗證狀態</th>
+                <th>註冊時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+          <div class="pagination" id="usersPagination"></div>
+        </div>
+      </div>
+
+      <!-- Orders Page(訂單管理 / 人工確認收款開通) -->
+      <div class="page-section" id="ordersPage">
+        <div class="page-header">
+          <h1>訂單管理</h1>
+          <p>人工對帳模式 — 確認收款後自動開通會員等級權限</p>
+        </div>
+        <div class="filters">
+          <select class="filter-select" id="orderStatusFilter">
+            <option value="">所有狀態</option>
+            <option value="pending">待收款</option>
+            <option value="paid">已收款</option>
+            <option value="cancelled">已取消</option>
+            <option value="expired">已過期</option>
+          </select>
+        </div>
+        <div class="data-table-container">
+          <table class="data-table" id="ordersTable">
+            <thead>
+              <tr>
+                <th>訂單編號</th>
+                <th>用戶</th>
+                <th>方案</th>
+                <th>MCP</th>
+                <th>金額</th>
+                <th>週期</th>
+                <th>收款方式</th>
+                <th>狀態</th>
+                <th>建立時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- OAuth Page -->
+      <div class="page-section" id="oauthPage">
+        <div class="page-header">
+          <h1>OAuth 客戶端</h1>
+          <p>管理 OAuth 2.0 客戶端應用</p>
+        </div>
+        <div class="data-table-container">
+          <table class="data-table" id="oauthTable">
+            <thead>
+              <tr>
+                <th>名稱</th>
+                <th>Client ID</th>
+                <th>重定向 URI</th>
+                <th>Scopes</th>
+                <th>創建時間</th>
+              </tr>
+            </thead>
+            <tbody id="oauthTableBody">
+              <!-- OAuth clients will be loaded here -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sessions Page -->
+      <div class="page-section" id="sessionsPage">
+        <div class="page-header">
+          <h1>活躍會話</h1>
+          <p>查看當前活躍的用戶會話</p>
+        </div>
+        <div class="data-table-container">
+          <table class="data-table" id="sessionsTable">
+            <thead>
+              <tr>
+                <th>用戶 ID</th>
+                <th>IP 地址</th>
+                <th>用戶代理</th>
+                <th>過期時間</th>
+                <th>創建時間</th>
+              </tr>
+            </thead>
+            <tbody id="sessionsTableBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Roles Page -->
+      <div class="page-section" id="rolesPage">
+        <div class="page-header">
+          <h1>角色管理</h1>
+          <p>管理系統角色與權限</p>
+        </div>
+        <div class="data-table-container">
+          <div class="table-header">
+            <h3>角色列表</h3>
+            <button class="btn" id="btnCreateRole" style="width: auto; padding: 10px 20px;">+ 新增角色</button>
+          </div>
+          <table class="data-table" id="rolesTable">
+            <thead>
+              <tr>
+                <th>角色名稱</th>
+                <th>顯示名稱</th>
+                <th>描述</th>
+                <th>權限</th>
+                <th>類型</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="rolesTableBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Religions Page -->
+      <div class="page-section" id="religionsPage">
+        <div class="page-header">
+          <h1>宗教信仰</h1>
+          <p>管理系統宗教信仰選項</p>
+        </div>
+        <div class="data-table-container">
+          <div class="table-header">
+            <h3>宗教列表</h3>
+            <button class="btn" id="btnCreateReligion" style="width: auto; padding: 10px 20px;">+ 新增宗教</button>
+          </div>
+          <table class="data-table" id="religionsTable">
+            <thead>
+              <tr>
+                <th>名稱</th>
+                <th>顯示名稱</th>
+                <th>描述</th>
+                <th>排序</th>
+                <th>狀態</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="religionsTableBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Membership Tiers Page -->
+      <div class="page-section" id="membershipTiersPage">
+        <div class="page-header">
+          <h1>會員等級</h1>
+          <p>管理系統會員等級與權益</p>
+        </div>
+        <div class="data-table-container">
+          <div class="table-header">
+            <h3>等級列表</h3>
+            <button class="btn" id="btnCreateTier" style="width: auto; padding: 10px 20px;">+ 新增等級</button>
+          </div>
+          <table class="data-table" id="tiersTable">
+            <thead>
+              <tr>
+                <th>等級 ID</th>
+                <th>名稱</th>
+                <th>說明</th>
+                <th>折扣</th>
+                <th>分潤比例</th>
+                <th>排序</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tiersTableBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Platform Bindings Page(平台綁定管理) -->
+      <div class="page-section" id="platformBindingsPage">
+        <div class="page-header">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h1>平台綁定管理</h1>
+              <p>付款後可直接代客綁定，或產生「一鍵綁定連結」交給對方</p>
+              <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
+                ⓘ 這一頁管的是「<b>會員本人的平台身分</b>」（誰的 Telegram/Discord）；與「VIP 房（資源：哪一間房配給誰）」是兩件事，VIP 房請到「VIP 房管理」。
+              </p>
+            </div>
+            <button class="btn" id="btnAdminBind" style="width: auto; padding: 10px 20px;">+ 新增綁定</button>
+          </div>
+        </div>
+        <div class="stats-grid" id="platformBindingsStats">
+          <div class="stat-card">
+            <div class="stat-label">總綁定數</div>
+            <div class="stat-value" id="statTotalBindings">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Telegram</div>
+            <div class="stat-value" id="statTelegramBindings">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Discord</div>
+            <div class="stat-value" id="statDiscordBindings">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">LINE</div>
+            <div class="stat-value" id="statLineBindings">—</div>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="search-box">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="platformBindingSearch" placeholder="搜尋用戶 email...">
+          </div>
+          <select class="filter-select" id="platformBindingFilter">
+            <option value="">所有平台</option>
+            <option value="telegram">Telegram</option>
+            <option value="discord">Discord</option>
+            <option value="line">LINE</option>
+          </select>
+        </div>
+        <div class="data-table-container">
+          <table class="data-table" id="platformBindingsTable">
+            <thead>
+              <tr>
+                <th>用戶 Email</th>
+                <th>顯示名稱</th>
+                <th>會員等級</th>
+                <th>平台</th>
+                <th>平台 User ID</th>
+                <th>平台顯示名</th>
+                <th>綁定時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="platformBindingsTableBody"></tbody>
+          </table>
+          <div class="pagination" id="platformBindingsPagination"></div>
+        </div>
+      </div>
+
+      <!-- VIP Rooms Page(pro/platinum 私人頻道;2026-09-22 新增) -->
+      <div class="page-section" id="vipRoomsPage">
+        <div class="page-header">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h1>VIP 房管理</h1>
+              <p>pro / platinum 會員的私人頻道（<b>資源</b>：哪一間房配給誰）。付款或升級後會自動開通；卡住時在此查看原因並一鍵重試。</p>
+              <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
+                ⓘ 配房前必須先有「平台綁定」（才知道邀請要發給誰）；綁定身分請到「平台綁定管理」。
+              </p>
+              <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
+                操作定義與後果（暫停／恢復／釋放／解除 的差別）：見 <code>docs/VIP-ROOM-SSOT.md</code>
+              </p>
+            </div>
+            <button class="btn" id="btnReloadVipRooms" style="width: auto; padding: 10px 20px;">重新整理</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="vipRoomStats">
+          <div class="stat-card"><div class="stat-label">房間總數</div><div class="stat-value" id="vipStatTotal">—</div></div>
+          <div class="stat-card"><div class="stat-label">啟用中</div><div class="stat-value" id="vipStatActive">—</div></div>
+          <div class="stat-card"><div class="stat-label">待處理(pending)</div><div class="stat-value" id="vipStatPending">—</div></div>
+          <div class="stat-card"><div class="stat-label">已過期</div><div class="stat-value" id="vipStatExpired">—</div></div>
+        </div>
+
+        <div class="data-table-container">
+          <table class="data-table" id="vipRoomsTable">
+            <thead>
+              <tr>
+                <th>會員 Email</th>
+                <th>等級</th>
+                <th>平台</th>
+                <th>狀態</th>
+                <th>會籍到期</th>
+                <th>頻道 ID</th>
+                <th>卡住原因</th>
+                <th>建立時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="vipRoomsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="page-header" style="margin-top: 36px;">
+          <div>
+            <h1 style="font-size: 18px;">預建群組池（VIP room pool）</h1>
+            <p>先把 Telegram 群組註冊進池子，會員升級時自動分配；池子見底會警示。</p>
+          </div>
+        </div>
+        <div class="stats-grid" id="vipPoolStats">
+          <div class="stat-card"><div class="stat-label">池總數</div><div class="stat-value" id="poolStatTotal">—</div></div>
+          <div class="stat-card"><div class="stat-label">可用</div><div class="stat-value" id="poolStatAvailable">—</div></div>
+          <div class="stat-card"><div class="stat-label">已分配</div><div class="stat-value" id="poolStatAssigned">—</div></div>
+          <div class="stat-card"><div class="stat-label">已停用</div><div class="stat-value" id="poolStatDisabled">—</div></div>
+        </div>
+        <div class="data-table-container">
+          <table class="data-table" id="vipPoolTable">
+            <thead>
+              <tr>
+                <th>群組標題</th>
+                <th>平台</th>
+                <th>頻道 ID</th>
+                <th>狀態</th>
+                <th>分配給</th>
+                <th>最近錯誤</th>
+              </tr>
+            </thead>
+            <tbody id="vipPoolTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Settings Page(收款與客服設定) -->
+      <div class="page-section" id="settingsPage">
+        <div class="page-header">
+          <h1>收款與客服設定</h1>
+          <p>人工對帳模式的收款指引與客服資訊(業主填寫,checkout 時顯示給用戶)</p>
+        </div>
+        <div class="data-table-container" style="padding: 24px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;" id="settingsGrid">
+            <!-- settings fields injected by JS -->
+          </div>
+          <div style="margin-top:24px;display:flex;gap:12px;align-items:center;">
+            <button class="btn" id="btnSaveSettings" style="width:auto;padding:10px 24px;">儲存設定</button>
+            <span id="settingsSaveMsg" style="font-size:13px;color:var(--text-secondary);"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logos Page(品牌資源管理) -->
+      <div class="page-section" id="logosPage">
+        <div class="page-header">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h1>品牌資源管理</h1>
+              <p>上傳/啟用/刪除品牌 Logo(png / jpg,上限 2MB)</p>
+            </div>
+          </div>
+        </div>
+        <div class="data-table-container" style="padding: 24px; margin-bottom: 24px;">
+          <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--foreground); margin-bottom: 16px;">上傳新 Logo</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
+            <div class="form-group-modal">
+              <label>檔案 *</label>
+              <input type="file" id="logoFileInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+            </div>
+            <div class="form-group-modal">
+              <label>名稱</label>
+              <input type="text" id="logoNameInput" placeholder="例如: ATLAS-GO Logo Gold">
+            </div>
+            <div class="form-group-modal">
+              <label>Slug</label>
+              <input type="text" id="logoSlugInput" placeholder="例如: atlas-go-primary(留空自動取檔名)">
+            </div>
+            <div class="form-group-modal" style="display:flex;align-items:flex-end;">
+              <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-family:var(--font-body);font-size:14px;letter-spacing:0;">
+                <input type="checkbox" id="logoActiveInput" style="width:auto;"> 上傳後立即啟用
+              </label>
+            </div>
+          </div>
+          <div style="margin-top:20px;display:flex;gap:12px;align-items:center;">
+            <button class="btn" id="btnUploadLogo" style="width:auto;padding:10px 24px;">上傳</button>
+            <span id="logoUploadMsg" style="font-size:13px;color:var(--text-secondary);"></span>
+          </div>
+        </div>
+        <div class="data-table-container">
+          <div class="table-header">
+            <h3>Logo 列表</h3>
+          </div>
+          <table class="data-table" id="logosTable">
+            <thead>
+              <tr>
+                <th>預覽</th>
+                <th>名稱 / Slug</th>
+                <th>類型</th>
+                <th>大小</th>
+                <th>狀態</th>
+                <th>上傳者</th>
+                <th>上傳時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="logosTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 資料通道 Keys(issue #1776 Phase 2) -->
+      <div class="page-section" id="channelKeysPage">
+        <div class="page-header">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h1>資料通道 Keys</h1>
+              <p>管理 atlas 資料通道(FinMind / Fugle)API key——持久化於 atlas 端並即時熱重載,免重啟。key 僅顯示尾 4 碼。</p>
+            </div>
+          </div>
+        </div>
+        <div class="data-table-container">
+          <div class="table-header">
+            <h3>通道狀態</h3>
+            <span id="channelKeysMeta" style="font-size:13px;color:var(--text-secondary);"></span>
+          </div>
+          <table class="data-table" id="channelKeysTable">
+            <thead>
+              <tr>
+                <th>Provider</th>
+                <th>Key(遮罩)</th>
+                <th>來源</th>
+                <th>更新時間</th>
+                <th>更新者</th>
+                <th style="width:320px;">設定新 Key</th>
+              </tr>
+            </thead>
+            <tbody id="channelKeysTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- View Religion Modal -->
+  <div class="modal-backdrop" id="viewReligionModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">宗教詳情</div>
+        <button class="modal-close" data-modal="viewReligionModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="viewReligionBody">
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="viewReligionModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Religion Modal -->
+  <div class="modal-backdrop" id="editReligionModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">編輯宗教</div>
+        <button class="modal-close" data-modal="editReligionModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="editReligionForm">
+          <input type="hidden" id="editReligionId">
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>名稱</label>
+              <input type="text" id="editReligionName" readonly style="opacity: 0.6;">
+            </div>
+            <div class="form-group-modal">
+              <label>顯示名稱</label>
+              <input type="text" id="editReligionDisplayName">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>排序</label>
+              <input type="number" id="editReligionSortOrder" min="0">
+            </div>
+            <div class="form-group-modal">
+              <label>狀態</label>
+              <select id="editReligionIsActive">
+                <option value="true">啟用</option>
+                <option value="false">停用</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group-modal">
+            <label>描述</label>
+            <textarea id="editReligionDescription" rows="3"></textarea>
+          </div>
+          <div id="editReligionError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="editReligionModal">取消</button>
+        <button class="modal-btn modal-btn-primary" id="btnSaveReligion">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Religion Modal -->
+  <div class="modal-backdrop" id="createReligionModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">新增宗教</div>
+        <button class="modal-close" data-modal="createReligionModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="createReligionForm">
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>名稱 *</label>
+              <input type="text" id="createReligionName" placeholder="例如: buddhism" required>
+            </div>
+            <div class="form-group-modal">
+              <label>顯示名稱 *</label>
+              <input type="text" id="createReligionDisplayName" placeholder="例如: 佛教" required>
+            </div>
+          </div>
+          <div class="form-group-modal">
+            <label>描述</label>
+            <textarea id="createReligionDescription" rows="3" placeholder="描述這個宗教..."></textarea>
+          </div>
+          <div id="createReligionError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="createReligionModal">取消</button>
+        <button class="modal-btn modal-btn-primary" id="btnSubmitCreateReligion">創建</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Tier Modal -->
+  <div class="modal-backdrop" id="viewTierModal">
+    <div class="modal-container wide">
+      <div class="modal-header">
+        <div class="modal-title">會員等級詳情</div>
+        <button class="modal-close" data-modal="viewTierModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="viewTierBody">
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="viewTierModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Tier Modal -->
+  <div class="modal-backdrop" id="editTierModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">編輯會員等級</div>
+        <button class="modal-close" data-modal="editTierModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="editTierForm">
+          <input type="hidden" id="editTierId">
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>等級 ID</label>
+              <input type="text" id="editTierTierId" readonly style="opacity: 0.6;">
+            </div>
+            <div class="form-group-modal">
+              <label>名稱 *</label>
+              <input type="text" id="editTierName" required>
+            </div>
+          </div>
+          <div class="form-group-modal">
+            <label>說明</label>
+            <textarea id="editTierDescription" rows="2"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>折扣 (%)</label>
+              <input type="number" id="editTierDiscount" min="0" max="100">
+            </div>
+            <div class="form-group-modal">
+              <label>折扣說明</label>
+              <input type="text" id="editTierDiscountDesc" placeholder="例如: 全站 9 折">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>分潤比例 (%)</label>
+              <input type="number" id="editTierCommission" min="0" max="100">
+            </div>
+            <div class="form-group-modal">
+              <label>分潤說明</label>
+              <input type="text" id="editTierCommissionDesc" placeholder="例如: 推廣分潤 10%">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>排序</label>
+              <input type="number" id="editTierSortOrder" min="0">
+            </div>
+            <div class="form-group-modal">
+              <label>狀態</label>
+              <select id="editTierIsActive">
+                <option value="true">啟用</option>
+                <option value="false">停用</option>
+              </select>
+            </div>
+          </div>
+          <div id="editTierError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="editTierModal">取消</button>
+        <button class="modal-btn modal-btn-primary" id="btnSaveTier">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Tier Modal -->
+  <div class="modal-backdrop" id="createTierModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">新增會員等級</div>
+        <button class="modal-close" data-modal="createTierModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="createTierForm">
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>等級 ID *</label>
+              <input type="text" id="createTierTierId" placeholder="例如: pro" required>
+              <div class="form-hint">用於系統識別，英文標識</div>
+            </div>
+            <div class="form-group-modal">
+              <label>名稱 *</label>
+              <input type="text" id="createTierName" placeholder="例如: 專業版" required>
+            </div>
+          </div>
+          <div class="form-group-modal">
+            <label>說明</label>
+            <textarea id="createTierDescription" rows="2" placeholder="等級描述..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>折扣 (%)</label>
+              <input type="number" id="createTierDiscount" min="0" max="100" value="0">
+            </div>
+            <div class="form-group-modal">
+              <label>折扣說明</label>
+              <input type="text" id="createTierDiscountDesc" placeholder="例如: 全站 9 折">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>分潤比例 (%)</label>
+              <input type="number" id="createTierCommission" min="0" max="100" value="0">
+            </div>
+            <div class="form-group-modal">
+              <label>分潤說明</label>
+              <input type="text" id="createTierCommissionDesc" placeholder="例如: 推廣分潤 10%">
+            </div>
+          </div>
+          <div id="createTierError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="createTierModal">取消</button>
+        <button class="modal-btn modal-btn-primary" id="btnSubmitCreateTier">創建</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Bind Modal(管理員代客建立平台綁定;2026-09-22 新增) -->
+  <div class="modal-backdrop" id="adminBindModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">新增平台綁定</div>
+        <button class="modal-close" data-modal="adminBindModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="adminBindForm">
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>會員 Email</label>
+              <input type="email" id="adminBindEmail" placeholder="member@example.com" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>平台</label>
+              <select id="adminBindPlatform">
+                <option value="telegram">Telegram</option>
+                <option value="discord">Discord</option>
+                <option value="line">LINE</option>
+              </select>
+            </div>
+            <div class="form-group-modal">
+              <label>平台 User ID</label>
+              <input type="text" id="adminBindPlatformUserId" placeholder="Telegram 例：8387647295" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>顯示名稱（選填）</label>
+              <input type="text" id="adminBindDisplayName" placeholder="例：王小明 @wade">
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;margin-top:4px;">
+            提示：Telegram Bot API <b>無法用 @username 反查使用者 numeric id</b>（只有公開頻道／群組可以）。
+            若不知道對方的 numeric id，請改用列表上的「<b>綁定連結</b>」按鈕產生一鍵連結交給對方。
+            取得的數字 id 可請對方在 Telegram 對綁定 bot 發送任意訊息後取得。
+          </div>
+          <div id="adminBindError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="adminBindModal">取消</button>
+        <button class="modal-btn modal-btn-primary" id="btnSubmitAdminBind">建立綁定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bind Link Modal(一鍵綁定連結;2026-09-22 新增) -->
+  <div class="modal-backdrop" id="bindLinkModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">一鍵綁定連結</div>
+        <button class="modal-close" data-modal="bindLinkModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="bindLinkInfo" style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;"></div>
+        <div class="form-group-modal">
+          <label>連結（請複製並交給對方）</label>
+          <input type="text" id="bindLinkValue" readonly style="font-family:monospace;font-size:12px;">
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;margin-top:8px;">
+          對方在 Telegram 點開並按 <b>Start</b> 後即完成綁定（一次性、短效；過期請重新產生）。
+          綁定完成後若該會員是 pro / platinum，VIP 房會自動開通（也可到「VIP 房管理」按重試）。
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="bindLinkModal">關閉</button>
+        <button class="modal-btn modal-btn-primary" id="btnCopyBindLink">複製連結</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '';
+    let authToken = localStorage.getItem('admin_token');
+    let currentPage = 1;
+    const itemsPerPage = 20;
+
+    // Check if already logged in
+    if (authToken) {
+      showDashboard();
+      loadOverview();
+    }
+
+    // Toggle password visibility
+    document.getElementById('togglePassword').addEventListener('click', () => {
+      const passwordInput = document.getElementById('loginPassword');
+      const eyeIcon = document.getElementById('eyeIcon');
+      const eyeOffIcon = document.getElementById('eyeOffIcon');
+      
+      if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        eyeIcon.style.display = 'none';
+        eyeOffIcon.style.display = 'block';
+      } else {
+        passwordInput.type = 'password';
+        eyeIcon.style.display = 'block';
+        eyeOffIcon.style.display = 'none';
+      }
+    });
+
+    // Login form
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      const btn = document.getElementById('loginBtn');
+      const errorDiv = document.getElementById('loginError');
+
+      btn.disabled = true;
+      errorDiv.classList.remove('show');
+
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error?.message || '登入失敗');
+        }
+
+        authToken = data.accessToken;
+        // 入口分離:admin 後台只接受 role=admin 的帳號,非 admin 直接拒絕(不進後台)
+        let payload = null;
+        try {
+          const part = authToken.split('.')[1];
+          payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+        } catch (_) { /* 解析失敗 → 視為無權限 */ }
+        if (!payload || payload.role !== 'admin') {
+          throw new Error('此帳號無管理權限,請使用管理員帳號登入');
+        }
+        localStorage.setItem('admin_token', authToken);
+        showDashboard();
+        loadOverview();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.classList.add('show');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('admin_token');
+      authToken = null;
+      location.reload();
+    });
+
+    // Navigation
+    document.querySelectorAll('.nav-item[data-page]').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('.page-section').forEach(p => p.classList.remove('active'));
+        item.classList.add('active');
+        const page = item.dataset.page;
+        document.getElementById(page + 'Page').classList.add('active');
+
+        if (page === 'overview') loadOverview();
+        if (page === 'users') loadUsers();
+        if (page === 'oauth') loadOAuthClients();
+        if (page === 'sessions') loadSessions();
+        if (page === 'roles') loadRoles();
+        if (page === 'religions') loadReligions();
+        if (page === 'membershipTiers') loadMembershipTiers();
+        if (page === 'settings') loadSettings();
+        if (page === 'platformBindings') loadPlatformBindings();
+        if (page === 'vipRooms') loadVipRooms();
+        if (page === 'orders') loadOrders();
+        if (page === 'logos') loadLogos();
+        if (page === 'channelKeys') loadChannelKeys();
+      });
+    });
+
+    // ─── 平台綁定管理 ───
+    let platformBindingsState = { page: 1, search: '', platform: '' };
+
+    async function loadPlatformBindings() {
+      showLoading(true);
+      try {
+        const params = new URLSearchParams();
+        params.set('page', String(platformBindingsState.page));
+        params.set('limit', '50');
+        if (platformBindingsState.search) params.set('search', platformBindingsState.search);
+        if (platformBindingsState.platform) params.set('platform', platformBindingsState.platform);
+
+        const [listRes, statsRes] = await Promise.all([
+          apiRequest(`/api/v1/admin/platforms/bindings?${params}`),
+          apiRequest('/api/v1/admin/platforms/bindings/stats'),
+        ]);
+        const listData = await listRes.json();
+        const statsData = await statsRes.json();
+
+        document.getElementById('statTotalBindings').textContent = statsData.total;
+        document.getElementById('statTelegramBindings').textContent = statsData.byPlatform.telegram;
+        document.getElementById('statDiscordBindings').textContent = statsData.byPlatform.discord;
+        document.getElementById('statLineBindings').textContent = statsData.byPlatform.line;
+
+        const tbody = document.getElementById('platformBindingsTableBody');
+        if (listData.bindings.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-secondary);">沒有綁定記錄</td></tr>`;
+        } else {
+          const tierMap = { free: '免費', basic: '白銀', pro: '黃金', platinum: '尊榮' };
+          const platformMap = { line: 'LINE', telegram: 'Telegram', discord: 'Discord' };
+          const platformColorMap = { line: '#06C755', telegram: '#0088cc', discord: '#5865F2' };
+          tbody.innerHTML = listData.bindings.map(b => `
+            <tr>
+              <td style="font-family:monospace;font-size:13px;">${b.email}</td>
+              <td>${escapeHtml(b.displayName || '—')}</td>
+              <td>${tierMap[b.membershipTier] || b.membershipTier}</td>
+              <td><span style="display:inline-block;padding:2px 10px;border-radius:4px;background:${platformColorMap[b.platform]}22;color:${platformColorMap[b.platform]};font-size:12px;font-weight:600;">${platformMap[b.platform] || b.platform}</span></td>
+              <td style="font-family:monospace;font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(b.platformUserId)}">${escapeHtml(b.platformUserId)}</td>
+              <td>${escapeHtml(b.platformDisplayName || '—')}</td>
+              <td style="font-size:12px;color:var(--text-secondary);">${new Date(b.linkedAt).toLocaleString('zh-TW')}</td>
+              <td>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn-action btn-primary" onclick="sendBindInvite('${b.userId}','${escapeHtml(b.email)}')">寄送邀請</button>
+                  <button class="btn-action btn-primary" onclick="issueBindLink('${b.userId}','${escapeHtml(b.email)}')">綁定連結</button>
+                  <button class="btn-action btn-danger" onclick="unbindPlatformByAdmin('${b.userId}','${b.platform}','${escapeHtml(b.platformUserId)}','${escapeHtml(b.email)}')">解除綁定</button>
+                </div>
+              </td>
+            </tr>
+          `).join('');
+        }
+
+        const pagination = document.getElementById('platformBindingsPagination');
+        const p = listData.pagination;
+        pagination.innerHTML = `
+          <button class="page-btn" ${p.page <= 1 ? 'disabled' : ''} onclick="changePlatformBindingsPage(${p.page - 1})">上一頁</button>
+          <span class="page-info">第 ${p.page} / ${p.totalPages} 頁(共 ${p.total} 筆)</span>
+          <button class="page-btn" ${p.page >= p.totalPages ? 'disabled' : ''} onclick="changePlatformBindingsPage(${p.page + 1})">下一頁</button>
+        `;
+      } catch (err) {
+        console.error('Failed to load platform bindings:', err);
+        alert('載入平台綁定失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function changePlatformBindingsPage(page) {
+      platformBindingsState.page = page;
+      loadPlatformBindings();
+    }
+
+    async function unbindPlatformByAdmin(userId, platform, platformUserId, email) {
+      if (!confirm(`確認解除 ${email} 的 ${platform} 綁定?
+(平台 User ID: ${platformUserId})
+
+此操作不可復原。`)) return;
+      showLoading(true);
+      try {
+        const res = await apiRequest(`/api/v1/admin/platforms/bind/${userId}/${platform}/${encodeURIComponent(platformUserId)}`, { method: 'DELETE' });
+        if (res.ok) {
+          alert('已解除綁定');
+          loadPlatformBindings();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('解除綁定失敗: ' + (err.error?.message || res.statusText));
+        }
+      } catch (err) {
+        alert('解除綁定失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // ─── 訂單管理(人工確認收款 → 開通) ───
+    async function loadOrders() {
+      showLoading(true);
+      try {
+        const status = document.getElementById('orderStatusFilter').value;
+        const url = status ? `/api/v1/admin/orders?status=${encodeURIComponent(status)}` : '/api/v1/admin/orders';
+        const response = await apiRequest(url);
+        const data = await response.json();
+
+        const tbody = document.getElementById('ordersTableBody');
+        const tierZh = { free: '免費', basic: '白銀', pro: '黃金', platinum: '尊榮' };
+        const statusBadge = {
+          pending: 'badge-cinnabar', paid: 'badge-jade', cancelled: 'badge-muted', expired: 'badge-muted'
+        };
+        const statusZh = { pending: '待收款', paid: '已收款', cancelled: '已取消', expired: '已過期' };
+        const cycleZh = { monthly: '月繳', quarterly: '季繳', yearly: '年繳' };
+
+        if (!data.orders || data.orders.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:32px;color:var(--text-secondary);">沒有訂單記錄</td></tr>`;
+        } else {
+          tbody.innerHTML = data.orders.map(o => `
+            <tr>
+              <td style="font-family:monospace;font-size:12px;">${escapeHtml(o.merchantOrderNo)}</td>
+              <td style="font-size:13px;">${escapeHtml(o.email || o.userId)}</td>
+              <td><span class="badge badge-gold">${tierZh[o.tier] || o.tier}</span></td>
+              <td style="font-size:13px;">${o.mcpPlan && o.mcpPlan !== 'none' ? escapeHtml(o.mcpPlan) : '—'}</td>
+              <td style="font-family:monospace;">${o.amount}</td>
+              <td style="font-size:13px;">${cycleZh[o.cycle] || (o.cycle || '月繳')}</td>
+              <td style="font-size:13px;">${escapeHtml(o.paymentMethod)}</td>
+              <td><span class="badge ${statusBadge[o.status] || 'badge-muted'}">${statusZh[o.status] || escapeHtml(o.status)}</span></td>
+              <td style="font-size:12px;color:var(--text-secondary);">${o.createdAt ? new Date(o.createdAt).toLocaleString('zh-TW') : '—'}</td>
+              <td>
+                ${o.status === 'pending' ? `<button class="btn-view" onclick="confirmOrder('${o.id}','${escapeHtml(o.email || '')}','${tierZh[o.tier] || o.tier}','${o.merchantOrderNo}')" style="background: rgba(76,180,120,.15); color: var(--jade); border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px;">確認收款/開通</button>` : '<span style="color:var(--text-muted);font-size:12px;">—</span>'}
+              </td>
+            </tr>
+          `).join('');
+        }
+      } catch (err) {
+        console.error('Failed to load orders:', err);
+        alert('載入訂單失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function confirmOrder(orderId, email, tier, merchantOrderNo) {
+      if (!confirm(`確認已收到款項並開通會員權限?
+
+訂單: ${merchantOrderNo}
+用戶: ${email}
+方案: ${tier}
+
+確認後會員等級與 MCP 權限將立即生效。`)) return;
+      showLoading(true);
+      try {
+        const res = await apiRequest(`/api/v1/admin/orders/${orderId}/confirm`, { method: 'POST' });
+        if (res.ok) {
+          alert('已確認收款,會員已開通');
+          loadOrders();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('確認收款失敗: ' + (err.error?.message || res.statusText));
+        }
+      } catch (err) {
+        alert('確認收款失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function escapeHtml(s) {
+      if (!s) return '';
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const search = document.getElementById('platformBindingSearch');
+      const filter = document.getElementById('platformBindingFilter');
+      let searchTimer;
+      if (search) {
+        search.addEventListener('input', () => {
+          clearTimeout(searchTimer);
+          searchTimer = setTimeout(() => {
+            platformBindingsState.search = search.value.trim();
+            platformBindingsState.page = 1;
+            loadPlatformBindings();
+          }, 300);
+        });
+      }
+      if (filter) {
+        filter.addEventListener('change', () => {
+          platformBindingsState.platform = filter.value;
+          platformBindingsState.page = 1;
+          loadPlatformBindings();
+        });
+      }
+    });
+
+    // 訂單管理:狀態篩選變更時重新載入
+    document.addEventListener('DOMContentLoaded', () => {
+      const orderStatus = document.getElementById('orderStatusFilter');
+      if (orderStatus) {
+        orderStatus.addEventListener('change', () => loadOrders());
+      }
+    });
+
+    function showDashboard() {
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('dashboard').classList.add('active');
+    }
+
+    function showLoading(show) {
+      document.getElementById('loadingOverlay').classList.toggle('active', show);
+    }
+
+    async function apiRequest(url, options = {}) {
+      const hasBody = options.body !== undefined && options.body !== null;
+      const response = await fetch(`${API_BASE}${url}`, {
+        ...options,
+        headers: {
+          'Authorization': `Bearer ${authToken}`,
+          ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+          ...options.headers
+        }
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        localStorage.removeItem('admin_token');
+        location.reload();
+        return;
+      }
+
+      return response;
+    }
+
+
+    // ─── 資料通道 Keys(issue #1776 Phase 2)───
+    const CHANNEL_KEY_SOURCES = { db: '資料庫(持久化)', env: '.env(啟動載入)', unset: '未設定' };
+
+    async function loadChannelKeys() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/admin/atlas/channel-keys');
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({}));
+          renderChannelKeysError(err?.error?.message || `載入失敗(HTTP ${response.status})`);
+          return;
+        }
+        const data = await response.json();
+        renderChannelKeys(data);
+      } catch (e) {
+        renderChannelKeysError('atlas 無法連線: ' + (e?.message || e));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function renderChannelKeysError(msg) {
+      document.getElementById('channelKeysTableBody').innerHTML =
+        `<tr><td colspan="6" style="color:var(--warning,#d97706);">${escapeHtml(msg)}</td></tr>`;
+      document.getElementById('channelKeysMeta').textContent = '';
+    }
+
+    function renderChannelKeys(data) {
+      const meta = document.getElementById('channelKeysMeta');
+      meta.textContent = data.encryption_enabled ? '已啟用加密儲存' : '⚠️ atlas 未設定 ATLAS_SECRET_STORE_KEY——無法寫入新 key';
+      const body = document.getElementById('channelKeysTableBody');
+      body.innerHTML = '';
+      for (const k of (data.keys || [])) {
+        const tr = document.createElement('tr');
+        const sourceLabel = CHANNEL_KEY_SOURCES[k.source] || k.source;
+        const sourceColor = k.source === 'db' ? 'var(--success,#16a34a)' : (k.source === 'unset' ? 'var(--text-secondary)' : 'var(--foreground)');
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(k.provider)}</strong></td>
+          <td style="font-family:monospace;">${k.masked_key ? escapeHtml(k.masked_key) : '—'}</td>
+          <td style="color:${sourceColor};">${escapeHtml(sourceLabel)}</td>
+          <td>${k.updated_at ? escapeHtml(k.updated_at.replace('T', ' ').slice(0, 19)) : '—'}</td>
+          <td>${k.updated_by ? escapeHtml(k.updated_by) : '—'}</td>
+          <td>
+            <div style="display:flex;gap:8px;">
+              <input type="password" id="ckInput_${escapeHtml(k.provider)}" placeholder="貼上新 key(不會回顯)"
+                     style="flex:1;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--background);color:var(--foreground);font-size:13px;" autocomplete="off">
+              <button class="btn" style="width:auto;padding:8px 16px;" onclick="updateChannelKey('${escapeHtml(k.provider)}')">更新</button>
+            </div>
+            <div id="ckMsg_${escapeHtml(k.provider)}" style="font-size:12px;margin-top:6px;color:var(--text-secondary);"></div>
+          </td>`;
+        body.appendChild(tr);
+      }
+    }
+
+    async function updateChannelKey(provider) {
+      const input = document.getElementById(`ckInput_${provider}`);
+      const msg = document.getElementById(`ckMsg_${provider}`);
+      const apiKey = (input?.value || '').trim();
+      msg.textContent = '';
+      if (!apiKey || apiKey.length < 8) {
+        msg.textContent = 'key 需至少 8 字元';
+        msg.style.color = 'var(--warning,#d97706)';
+        return;
+      }
+      if (!confirm(`確認更新 ${provider} 的 API key?更新後立即生效(熱重載,免重啟 atlas)。`)) return;
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/admin/atlas/channel-keys/${encodeURIComponent(provider)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ api_key: apiKey }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+          msg.textContent = `✅ 已更新(遮罩 ${data?.key?.masked_key || '****'})並熱重載`;
+          msg.style.color = 'var(--success,#16a34a)';
+          input.value = '';
+          setTimeout(loadChannelKeys, 800);
+        } else {
+          msg.textContent = `❌ ${data?.error?.message || data?.error || `失敗(HTTP ${response.status})`}`;
+          msg.style.color = 'var(--danger,#dc2626)';
+        }
+      } catch (e) {
+        msg.textContent = '❌ atlas 無法連線: ' + (e?.message || e);
+        msg.style.color = 'var(--danger,#dc2626)';
+      } finally {
+        showLoading(false);
+      }
+    }
+    window.updateChannelKey = updateChannelKey;
+
+    // ─── 品牌資源管理(Logo CRUD) ───
+    async function loadLogos() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/admin/logos');
+        if (!response) return;
+        const data = await response.json();
+        const tbody = document.getElementById('logosTableBody');
+        const logos = data.logos || [];
+        if (logos.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-secondary);">尚未上傳任何 Logo</td></tr>`;
+          return;
+        }
+        const typeMap = { 'image/png': 'PNG', 'image/jpeg': 'JPG' };
+        tbody.innerHTML = logos.map(l => `
+          <tr>
+            <td>
+              <img src="${l.publicUrl}" alt="${escapeHtml(l.name || l.slug)}"
+                   style="max-height:40px;max-width:120px;background:oklch(100% 0 0/.05);border:1px solid var(--border);border-radius:6px;padding:4px;">
+            </td>
+            <td>
+              <div style="font-weight:500;">${escapeHtml(l.name || '—')}</div>
+              <div style="font-family:monospace;font-size:11px;color:var(--text-muted);">${escapeHtml(l.slug)}</div>
+            </td>
+            <td>${typeMap[l.mimeType] || escapeHtml(l.mimeType || '—')}</td>
+            <td style="font-family:monospace;font-size:12px;">${formatBytes(l.sizeBytes)}</td>
+            <td>${l.isActive ? '<span class="badge badge-gold">啟用中</span>' : '<span class="badge badge-muted">停用</span>'}</td>
+            <td style="font-size:12px;">${escapeHtml(l.uploadedByEmail || l.uploadedBy || '—')}</td>
+            <td style="font-size:12px;color:var(--text-secondary);">${new Date(l.createdAt).toLocaleString('zh-TW')}</td>
+            <td>
+              <div style="display:flex;gap:8px;">
+                ${l.isActive ? '' : `<button class="btn-action btn-primary" onclick="activateLogo('${l.id}')">啟用</button>`}
+                <button class="btn-action btn-danger" onclick="deleteLogo('${l.id}','${escapeHtml(l.name || l.slug)}')">刪除</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load logos:', err);
+        alert('載入 Logo 失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes && bytes !== 0) return '—';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    async function uploadLogo() {
+      const fileInput = document.getElementById('logoFileInput');
+      const msg = document.getElementById('logoUploadMsg');
+      if (!fileInput.files || fileInput.files.length === 0) {
+        msg.textContent = '請先選擇檔案';
+        msg.style.color = 'var(--destructive)';
+        return;
+      }
+      const file = fileInput.files[0];
+      if (file.size > 2 * 1024 * 1024) {
+        msg.textContent = '檔案超過 2MB 限制';
+        msg.style.color = 'var(--destructive)';
+        return;
+      }
+      const form = new FormData();
+      // 欄位契約:name/slug/isActive MUST 在 file 之前送出(後端用 request.file(),
+      // filePart.fields 只含 file 前已解析欄位;file 之後的欄位不會被解析)
+      const name = document.getElementById('logoNameInput').value.trim();
+      const slug = document.getElementById('logoSlugInput').value.trim();
+      const isActive = document.getElementById('logoActiveInput').checked;
+      if (name) form.append('name', name);
+      if (slug) form.append('slug', slug);
+      if (isActive) form.append('isActive', 'true');
+      form.append('file', file);
+
+      showLoading(true);
+      msg.textContent = '上傳中...';
+      msg.style.color = 'var(--text-secondary)';
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/admin/logos`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${authToken}` },
+          body: form
+        });
+        if (response.status === 401 || response.status === 403) {
+          localStorage.removeItem('admin_token');
+          location.reload();
+          return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.error?.message || `上傳失敗(${response.status})`);
+        }
+        msg.textContent = '上傳成功';
+        msg.style.color = 'var(--jade)';
+        fileInput.value = '';
+        document.getElementById('logoNameInput').value = '';
+        document.getElementById('logoSlugInput').value = '';
+        document.getElementById('logoActiveInput').checked = false;
+        loadLogos();
+      } catch (err) {
+        msg.textContent = err.message || '上傳失敗';
+        msg.style.color = 'var(--destructive)';
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function activateLogo(id) {
+      if (!confirm('確認啟用此 Logo?系統會自動停用其他 Logo。')) return;
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/admin/logos/${id}/activate`, { method: 'POST' });
+        if (!response) return;
+        if (response.ok) {
+          loadLogos();
+        } else {
+          const err = await response.json().catch(() => ({}));
+          alert('啟用失敗: ' + (err.error?.message || response.statusText));
+        }
+      } catch (err) {
+        alert('啟用失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function deleteLogo(id, label) {
+      if (!confirm(`確認刪除 Logo「${label}」?此操作不可復原。`)) return;
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/admin/logos/${id}`, { method: 'DELETE' });
+        if (!response) return;
+        if (response.ok) {
+          loadLogos();
+        } else {
+          const err = await response.json().catch(() => ({}));
+          alert('刪除失敗: ' + (err.error?.message || response.statusText));
+        }
+      } catch (err) {
+        alert('刪除失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const uploadBtn = document.getElementById('btnUploadLogo');
+      if (uploadBtn) uploadBtn.addEventListener('click', uploadLogo);
+    });
+
+    async function loadOverview() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/admin/stats');
+        const data = await response.json();
+
+        const statsGrid = document.getElementById('statsGrid');
+        statsGrid.innerHTML = `
+          <div class="stat-card">
+            <div class="stat-label">總會員數</div>
+            <div class="stat-value">${data.totalUsers.toLocaleString()}</div>
+            <div class="stat-change">${data.verifiedUsers} 已驗證</div>
+          </div>
+          <div class="stat-card jade">
+            <div class="stat-label">驗證率</div>
+            <div class="stat-value">${data.verificationRate}%</div>
+            <div class="stat-change">${data.totalUsers - data.verifiedUsers} 待驗證</div>
+          </div>
+          <div class="stat-card cinnabar">
+            <div class="stat-label">管理員</div>
+            <div class="stat-value">${data.adminUsers}</div>
+            <div class="stat-change">系統管理員數量</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">活躍會話</div>
+            <div class="stat-value">${data.activeSessions}</div>
+            <div class="stat-change">當前在線用戶</div>
+          </div>
+          <div class="stat-card jade">
+            <div class="stat-label">OAuth 客戶端</div>
+            <div class="stat-value">${data.totalOAuthClients}</div>
+            <div class="stat-change">已註冊應用</div>
+          </div>
+          <div class="stat-card cinnabar">
+            <div class="stat-label">專業會員</div>
+            <div class="stat-value">${data.proUsers}</div>
+            <div class="stat-change">付費用戶數量</div>
+          </div>
+        `;
+      } catch (err) {
+        console.error('Failed to load stats:', err);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function loadUsers(page = 1) {
+      showLoading(true);
+      try {
+        const search = document.getElementById('userSearch').value;
+        const role = document.getElementById('roleFilter').value;
+        const tier = document.getElementById('tierFilter').value;
+
+        const params = new URLSearchParams({ page: page.toString(), limit: itemsPerPage.toString() });
+        if (search) params.append('search', search);
+        if (role) params.append('role', role);
+        if (tier) params.append('membershipTier', tier);
+
+        const response = await apiRequest(`/api/v1/admin/users?${params}`);
+        const data = await response.json();
+
+        const tbody = document.getElementById('usersTableBody');
+        // 安全:所有用戶可控欄位一律 escapeHtml(stored XSS 防護,審計 PR-4)
+        tbody.innerHTML = data.users.map(user => `
+          <tr>
+            <td>${escapeHtml(user.email)}</td>
+            <td>${escapeHtml(user.displayName || '-')}</td>
+            <td><span class="badge ${user.role === 'admin' ? 'badge-gold' : 'badge-muted'}">${user.role === 'admin' ? '管理員' : '用戶'}</span></td>
+            <td><span class="badge ${user.membershipTier === 'pro' ? 'badge-gold' : user.membershipTier === 'basic' ? 'badge-jade' : 'badge-muted'}">${escapeHtml(String(user.membershipTier).toUpperCase())}</span></td>
+            <td><span class="badge ${user.emailVerified ? 'badge-jade' : 'badge-cinnabar'}">${user.emailVerified ? '已驗證' : '未驗證'}</span></td>
+            <td>${new Date(user.createdAt).toLocaleDateString('zh-TW')}</td>
+            <td>
+              <button class="btn-view" data-user-id="${escapeHtml(user.id)}" style="background: rgba(74, 124, 111, 0.15); color: var(--accent-jade); border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-right: 4px;">查看</button>
+              <button class="btn-edit" data-user-id="${escapeHtml(user.id)}" style="background: rgba(201, 168, 76, 0.15); color: var(--accent-gold); border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-right: 4px;">編輯</button>
+              <button class="btn-delete" data-user-id="${escapeHtml(user.id)}" data-user-email="${escapeHtml(user.email)}" style="background: rgba(181, 66, 58, 0.15); color: var(--accent-cinnabar); border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">刪除</button>
+            </td>
+          </tr>
+        `).join('');
+
+        // Pagination
+        const pagination = document.getElementById('usersPagination');
+        const totalPages = data.pagination.totalPages;
+        let paginationHTML = `
+          <div class="pagination-info">
+            顯示 ${(page - 1) * itemsPerPage + 1} - ${Math.min(page * itemsPerPage, data.pagination.total)} 筆，共 ${data.pagination.total} 筆
+          </div>
+          <div class="pagination-buttons">
+            <button class="page-btn" ${page <= 1 ? 'disabled' : ''} onclick="loadUsers(${page - 1})">上一頁</button>
+        `;
+
+        for (let i = 1; i <= totalPages; i++) {
+          if (i === 1 || i === totalPages || (i >= page - 1 && i <= page + 1)) {
+            paginationHTML += `<button class="page-btn ${i === page ? 'active' : ''}" onclick="loadUsers(${i})">${i}</button>`;
+          } else if (i === page - 2 || i === page + 2) {
+            paginationHTML += `<span style="color: var(--text-muted); padding: 0 4px;">...</span>`;
+          }
+        }
+
+        paginationHTML += `
+            <button class="page-btn" ${page >= totalPages ? 'disabled' : ''} onclick="loadUsers(${page + 1})">下一頁</button>
+          </div>
+        `;
+        pagination.innerHTML = paginationHTML;
+
+        currentPage = page;
+      } catch (err) {
+        console.error('Failed to load users:', err);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function loadOAuthClients() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/admin/oauth-clients');
+        const data = await response.json();
+
+        const tbody = document.getElementById('oauthTableBody');
+        // 安全:escapeHtml(stored XSS 防護,審計 PR-4)
+        tbody.innerHTML = data.clients.map(client => `
+          <tr>
+            <td><strong>${escapeHtml(client.name)}</strong></td>
+            <td><code style="background: var(--bg-tertiary); padding: 4px 8px; border-radius: 4px; font-size: 12px;">${escapeHtml(client.clientId)}</code></td>
+            <td>${(client.redirectUris || []).map(uri => `<div style="margin-bottom: 4px;">${escapeHtml(uri)}</div>`).join('')}</td>
+            <td>${(client.scopes || []).map(scope => `<span class="badge badge-muted" style="margin-right: 4px;">${escapeHtml(scope)}</span>`).join('')}</td>
+            <td>${new Date(client.createdAt).toLocaleDateString('zh-TW')}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load OAuth clients:', err);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function loadSessions() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/admin/sessions');
+        const data = await response.json();
+
+        const tbody = document.getElementById('sessionsTableBody');
+        tbody.innerHTML = data.sessions.map(session => `
+          <tr>
+            <td><code style="background: var(--bg-tertiary); padding: 4px 8px; border-radius: 4px; font-size: 12px;">${session.userId.substring(0, 8)}...</code></td>
+            <td>${session.ipAddress || '-'}</td>
+            <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(session.userAgent || '-')}</td>
+            <td>${new Date(session.expiresAt).toLocaleString('zh-TW')}</td>
+            <td>${new Date(session.createdAt).toLocaleString('zh-TW')}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load sessions:', err);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function loadRoles() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/roles');
+        const data = await response.json();
+
+        const tbody = document.getElementById('rolesTableBody');
+        // 安全:escapeHtml(stored XSS 防護,審計 PR-4)
+        tbody.innerHTML = data.roles.map(role => `
+          <tr>
+            <td><strong>${escapeHtml(role.name)}</strong></td>
+            <td>${escapeHtml(role.displayName)}</td>
+            <td>${escapeHtml(role.description || '-')}</td>
+            <td>${(role.permissions || []).map(p => `<span class="badge badge-muted" style="margin-right: 4px;">${escapeHtml(p)}</span>`).join('') || '<span class="badge badge-muted">無權限</span>'}</td>
+            <td><span class="badge ${role.isSystem ? 'badge-gold' : 'badge-jade'}">${role.isSystem ? '系統' : '自定義'}</span></td>
+            <td>
+              ${!role.isSystem ? `<button style="background: rgba(181, 66, 58, 0.1); color: var(--accent-cinnabar); border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;" onclick="deleteRole('${escapeHtml(role.id)}')">刪除</button>` : '-'}
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load roles:', err);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function deleteRole(roleId) {
+      if (!confirm('確定要刪除這個角色嗎？')) return;
+      
+      try {
+        const response = await apiRequest(`/api/v1/roles/${roleId}`, { method: 'DELETE' });
+        if (response.ok) {
+          loadRoles();
+        }
+      } catch (err) {
+        console.error('Failed to delete role:', err);
+        alert('刪除失敗');
+      }
+    }
+
+    async function loadReligions() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/religions');
+        const data = await response.json();
+
+        const tbody = document.getElementById('religionsTableBody');
+        // 安全:escapeHtml(stored XSS 防護,審計 PR-4)
+        tbody.innerHTML = data.religions.map(religion => `
+          <tr>
+            <td><strong>${escapeHtml(religion.name)}</strong></td>
+            <td>${escapeHtml(religion.displayName)}</td>
+            <td>${escapeHtml(religion.description || '-')}</td>
+            <td>${escapeHtml(String(religion.sortOrder))}</td>
+            <td><span class="badge ${religion.isActive ? 'badge-jade' : 'badge-cinnabar'}">${religion.isActive ? '啟用' : '停用'}</span></td>
+            <td>
+              <button class="btn-icon" title="查看" onclick="viewReligion('${escapeHtml(religion.name)}')">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              </button>
+              <button class="btn-icon" title="編輯" onclick="editReligion('${escapeHtml(religion.name)}')">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              </button>
+              <button class="btn-icon" title="刪除" onclick="deleteReligion('${escapeHtml(religion.name)}')">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load religions:', err);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function viewReligion(name) {
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/religions/${name}`);
+        const religion = await response.json();
+
+        const body = document.getElementById('viewReligionBody');
+        body.innerHTML = `
+          <div class="detail-grid">
+            <div class="detail-item">
+              <div class="detail-label">名稱</div>
+              <div class="detail-value">${religion.name}</div>
+            </div>
+            <div class="detail-item">
+              <div class="detail-label">顯示名稱</div>
+              <div class="detail-value">${religion.displayName}</div>
+            </div>
+            <div class="detail-item">
+              <div class="detail-label">排序</div>
+              <div class="detail-value">${religion.sortOrder}</div>
+            </div>
+            <div class="detail-item">
+              <div class="detail-label">狀態</div>
+              <div class="detail-value"><span class="badge ${religion.isActive ? 'badge-jade' : 'badge-cinnabar'}">${religion.isActive ? '啟用' : '停用'}</span></div>
+            </div>
+            <div class="detail-item" style="grid-column: span 2;">
+              <div class="detail-label">描述</div>
+              <div class="detail-value">${religion.description || '-'}</div>
+            </div>
+          </div>
+        `;
+
+        openModal('viewReligionModal');
+      } catch (err) {
+        console.error('Failed to load religion details:', err);
+        alert('載入失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function editReligion(name) {
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/religions/${name}`);
+        const religion = await response.json();
+
+        document.getElementById('editReligionId').value = name;
+        document.getElementById('editReligionName').value = religion.name;
+        document.getElementById('editReligionDisplayName').value = religion.displayName;
+        document.getElementById('editReligionDescription').value = religion.description || '';
+        document.getElementById('editReligionSortOrder').value = religion.sortOrder;
+        document.getElementById('editReligionIsActive').value = religion.isActive ? 'true' : 'false';
+        document.getElementById('editReligionError').classList.remove('show');
+
+        openModal('editReligionModal');
+      } catch (err) {
+        console.error('Failed to load religion for edit:', err);
+        alert('載入失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function saveReligion() {
+      const name = document.getElementById('editReligionId').value;
+      const displayName = document.getElementById('editReligionDisplayName').value;
+      const description = document.getElementById('editReligionDescription').value;
+      const sortOrder = parseInt(document.getElementById('editReligionSortOrder').value) || 0;
+      const isActive = document.getElementById('editReligionIsActive').value === 'true';
+
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/religions/${name}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ displayName, description, sortOrder, isActive })
+        });
+
+        if (response.ok) {
+          closeModal('editReligionModal');
+          loadReligions();
+        } else {
+          const err = await response.json();
+          const errorDiv = document.getElementById('editReligionError');
+          errorDiv.textContent = err.error?.message || '更新失敗';
+          errorDiv.classList.add('show');
+        }
+      } catch (err) {
+        console.error('Failed to save religion:', err);
+        const errorDiv = document.getElementById('editReligionError');
+        errorDiv.textContent = '更新失敗';
+        errorDiv.classList.add('show');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function deleteReligion(name) {
+      if (!confirm(`確定要刪除宗教「${name}」嗎？`)) return;
+
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/religions/${name}`, { method: 'DELETE' });
+        if (response.ok) {
+          loadReligions();
+        } else {
+          const err = await response.json();
+          alert(err.error?.message || '刪除失敗');
+        }
+      } catch (err) {
+        console.error('Failed to delete religion:', err);
+        alert('刪除失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function showCreateReligionModal() {
+      document.getElementById('createReligionForm').reset();
+      document.getElementById('createReligionError').classList.remove('show');
+      openModal('createReligionModal');
+    }
+
+    async function submitCreateReligion() {
+      const name = document.getElementById('createReligionName').value;
+      const displayName = document.getElementById('createReligionDisplayName').value;
+      const description = document.getElementById('createReligionDescription').value;
+
+      if (!name || !displayName) {
+        const errorDiv = document.getElementById('createReligionError');
+        errorDiv.textContent = '請填寫所有必填欄位';
+        errorDiv.classList.add('show');
+        return;
+      }
+
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/religions', {
+          method: 'POST',
+          body: JSON.stringify({ name, displayName, description })
+        });
+
+        if (response.ok) {
+          closeModal('createReligionModal');
+          loadReligions();
+        } else {
+          const err = await response.json();
+          const errorDiv = document.getElementById('createReligionError');
+          errorDiv.textContent = err.error?.message || '創建失敗';
+          errorDiv.classList.add('show');
+        }
+      } catch (err) {
+        console.error('Failed to create religion:', err);
+        const errorDiv = document.getElementById('createReligionError');
+        errorDiv.textContent = '創建失敗';
+        errorDiv.classList.add('show');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function loadMembershipTiers() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/membership-tiers');
+        const data = await response.json();
+
+        const tbody = document.getElementById('tiersTableBody');
+        // 安全:escapeHtml(stored XSS 防護,審計 PR-4)
+        tbody.innerHTML = data.tiers.map(tier => `
+          <tr>
+            <td><code>${escapeHtml(tier.tierId)}</code></td>
+            <td><strong>${escapeHtml(tier.name)}</strong></td>
+            <td>${escapeHtml(tier.description || '-')}</td>
+            <td>${tier.discount > 0 ? escapeHtml(String(tier.discount)) + '%' : '-'}</td>
+            <td>${tier.commissionRate > 0 ? escapeHtml(String(tier.commissionRate)) + '%' : '-'}</td>
+            <td>${escapeHtml(String(tier.sortOrder))}</td>
+            <td>
+              <button class="btn-icon" title="查看" onclick="viewTier('${escapeHtml(tier.tierId)}')">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              </button>
+              <button class="btn-icon" title="編輯" onclick="editTier('${escapeHtml(tier.tierId)}')">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              </button>
+              <button class="btn-icon" title="刪除" onclick="deleteTier('${escapeHtml(tier.tierId)}')">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load membership tiers:', err);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function viewTier(tierId) {
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/membership-tiers/${tierId}`);
+        const tier = await response.json();
+
+        const body = document.getElementById('viewTierBody');
+        body.innerHTML = `
+          <div class="detail-grid">
+            <div class="detail-item">
+              <div class="detail-label">等級 ID</div>
+              <div class="detail-value"><code>${tier.tierId}</code></div>
+            </div>
+            <div class="detail-item">
+              <div class="detail-label">名稱</div>
+              <div class="detail-value">${tier.name}</div>
+            </div>
+            <div class="detail-item">
+              <div class="detail-label">排序</div>
+              <div class="detail-value">${tier.sortOrder}</div>
+            </div>
+            <div class="detail-item">
+              <div class="detail-label">狀態</div>
+              <div class="detail-value"><span class="badge ${tier.isActive ? 'badge-jade' : 'badge-cinnabar'}">${tier.isActive ? '啟用' : '停用'}</span></div>
+            </div>
+            <div class="detail-item">
+              <div class="detail-label">說明</div>
+              <div class="detail-value">${tier.description || '-'}</div>
+            </div>
+          </div>
+          <div class="detail-section">
+            <div class="detail-section-title">折扣與分潤</div>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <div class="detail-label">折扣</div>
+                <div class="detail-value">${tier.discount > 0 ? tier.discount + '%' : '無'}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">折扣說明</div>
+                <div class="detail-value">${tier.discountDescription || '-'}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">分潤比例</div>
+                <div class="detail-value">${tier.commissionRate > 0 ? tier.commissionRate + '%' : '無'}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">分潤說明</div>
+                <div class="detail-value">${tier.commissionDescription || '-'}</div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        openModal('viewTierModal');
+      } catch (err) {
+        console.error('Failed to load tier details:', err);
+        alert('載入失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function editTier(tierId) {
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/membership-tiers/${tierId}`);
+        const tier = await response.json();
+
+        document.getElementById('editTierId').value = tierId;
+        document.getElementById('editTierTierId').value = tier.tierId;
+        document.getElementById('editTierName').value = tier.name;
+        document.getElementById('editTierDescription').value = tier.description || '';
+        document.getElementById('editTierDiscount').value = tier.discount;
+        document.getElementById('editTierDiscountDesc').value = tier.discountDescription || '';
+        document.getElementById('editTierCommission').value = tier.commissionRate;
+        document.getElementById('editTierCommissionDesc').value = tier.commissionDescription || '';
+        document.getElementById('editTierSortOrder').value = tier.sortOrder;
+        document.getElementById('editTierIsActive').value = tier.isActive ? 'true' : 'false';
+        document.getElementById('editTierError').classList.remove('show');
+
+        openModal('editTierModal');
+      } catch (err) {
+        console.error('Failed to load tier for edit:', err);
+        alert('載入失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function saveTier() {
+      const tierId = document.getElementById('editTierId').value;
+      const name = document.getElementById('editTierName').value;
+      const description = document.getElementById('editTierDescription').value;
+      const discount = parseFloat(document.getElementById('editTierDiscount').value) || 0;
+      const discountDescription = document.getElementById('editTierDiscountDesc').value;
+      const commissionRate = parseFloat(document.getElementById('editTierCommission').value) || 0;
+      const commissionDescription = document.getElementById('editTierCommissionDesc').value;
+      const sortOrder = parseInt(document.getElementById('editTierSortOrder').value) || 0;
+      const isActive = document.getElementById('editTierIsActive').value === 'true';
+
+      if (!name) {
+        const errorDiv = document.getElementById('editTierError');
+        errorDiv.textContent = '名稱為必填欄位';
+        errorDiv.classList.add('show');
+        return;
+      }
+
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/membership-tiers/${tierId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ name, description, discount, discountDescription, commissionRate, commissionDescription, sortOrder, isActive })
+        });
+
+        if (response.ok) {
+          closeModal('editTierModal');
+          loadMembershipTiers();
+        } else {
+          const err = await response.json();
+          const errorDiv = document.getElementById('editTierError');
+          errorDiv.textContent = err.error?.message || '更新失敗';
+          errorDiv.classList.add('show');
+        }
+      } catch (err) {
+        console.error('Failed to save tier:', err);
+        const errorDiv = document.getElementById('editTierError');
+        errorDiv.textContent = '更新失敗';
+        errorDiv.classList.add('show');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function deleteTier(tierId) {
+      if (!confirm(`確定要刪除會員等級「${tierId}」嗎？`)) return;
+
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/membership-tiers/${tierId}`, { method: 'DELETE' });
+        if (response.ok) {
+          loadMembershipTiers();
+        } else {
+          const err = await response.json();
+          alert(err.error?.message || '刪除失敗');
+        }
+      } catch (err) {
+        console.error('Failed to delete tier:', err);
+        alert('刪除失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function showCreateTierModal() {
+      document.getElementById('createTierForm').reset();
+      document.getElementById('createTierError').classList.remove('show');
+      openModal('createTierModal');
+    }
+
+    async function submitCreateTier() {
+      const tierId = document.getElementById('createTierTierId').value;
+      const name = document.getElementById('createTierName').value;
+      const description = document.getElementById('createTierDescription').value;
+      const discount = parseFloat(document.getElementById('createTierDiscount').value) || 0;
+      const discountDescription = document.getElementById('createTierDiscountDesc').value;
+      const commissionRate = parseFloat(document.getElementById('createTierCommission').value) || 0;
+      const commissionDescription = document.getElementById('createTierCommissionDesc').value;
+
+      if (!tierId || !name) {
+        const errorDiv = document.getElementById('createTierError');
+        errorDiv.textContent = '請填寫所有必填欄位';
+        errorDiv.classList.add('show');
+        return;
+      }
+
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/membership-tiers', {
+          method: 'POST',
+          body: JSON.stringify({ tierId, name, description, discount, discountDescription, commissionRate, commissionDescription })
+        });
+
+        if (response.ok) {
+          closeModal('createTierModal');
+          loadMembershipTiers();
+        } else {
+          const err = await response.json();
+          const errorDiv = document.getElementById('createTierError');
+          errorDiv.textContent = err.error?.message || '創建失敗';
+          errorDiv.classList.add('show');
+        }
+      } catch (err) {
+        console.error('Failed to create tier:', err);
+        const errorDiv = document.getElementById('createTierError');
+        errorDiv.textContent = '創建失敗';
+        errorDiv.classList.add('show');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Event delegation for user action buttons
+    document.getElementById('usersTableBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      
+      const userId = btn.dataset.userId;
+      if (!userId) return;
+      
+      if (btn.classList.contains('btn-view')) {
+        viewUser(userId);
+      } else if (btn.classList.contains('btn-edit')) {
+        editUser(userId);
+      } else if (btn.classList.contains('btn-delete')) {
+        const email = btn.dataset.userEmail;
+        deleteUser(userId, email);
+      }
+    });
+
+    // Create user button
+    document.getElementById('btnCreateUser').addEventListener('click', showCreateUserModal);
+
+    // Create role button
+    document.getElementById('btnCreateRole').addEventListener('click', showCreateRoleModal);
+
+    // Create religion button
+    document.getElementById('btnCreateReligion').addEventListener('click', showCreateReligionModal);
+
+    // Create tier button
+    document.getElementById('btnCreateTier').addEventListener('click', showCreateTierModal);
+
+    // Save buttons
+    document.getElementById('btnSaveReligion').addEventListener('click', saveReligion);
+    document.getElementById('btnSaveTier').addEventListener('click', saveTier);
+
+    // Submit create buttons
+    document.getElementById('btnSubmitCreateReligion').addEventListener('click', submitCreateReligion);
+    document.getElementById('btnSubmitCreateTier').addEventListener('click', submitCreateTier);
+
+    // Search and filter handlers
+    let searchTimeout;
+    document.getElementById('userSearch').addEventListener('input', () => {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => loadUsers(1), 300);
+    });
+
+    document.getElementById('roleFilter').addEventListener('change', () => loadUsers(1));
+    document.getElementById('tierFilter').addEventListener('change', () => loadUsers(1));
+
+    // Modal Functions
+    function openModal(modalId) {
+      document.getElementById(modalId).classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    // Close modal when clicking backdrop
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) {
+          closeModal(backdrop.id);
+        }
+      });
+    });
+
+    // Close modal on Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop.active').forEach(modal => {
+          closeModal(modal.id);
+        });
+      }
+    });
+
+    // Initialize modal close buttons after DOM is ready
+    function initModalCloseButtons() {
+      document.querySelectorAll('[data-modal]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const modalId = btn.dataset.modal;
+          if (modalId) {
+            closeModal(modalId);
+          }
+        });
+      });
+    }
+
+    // View User
+    async function viewUser(userId) {
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/admin/users/${userId}`);
+        const user = await response.json();
+
+        const avatarLetter = (user.displayName || user.email || '?').charAt(0).toUpperCase();
+
+        const body = document.getElementById('viewUserBody');
+        body.innerHTML = `
+          <div class="modal-user-header">
+            <div class="modal-user-avatar">${escapeHtml(avatarLetter)}</div>
+            <div class="modal-user-info">
+              <h3>${escapeHtml(user.displayName || '未命名')}</h3>
+              <p>${escapeHtml(user.email)}</p>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-section-title">基本資料</div>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <div class="detail-label">姓名</div>
+                <div class="detail-value">${escapeHtml(user.name || '-')}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">暱稱</div>
+                <div class="detail-value">${escapeHtml(user.nickname || '-')}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">手機號碼</div>
+                <div class="detail-value">${escapeHtml(user.phone || '-')}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">手機驗證</div>
+                <div class="detail-value"><span class="badge ${user.phoneVerified ? 'badge-jade' : 'badge-cinnabar'}">${user.phoneVerified ? '已驗證' : '未驗證'}</span></div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">信箱</div>
+                <div class="detail-value">${escapeHtml(user.email)}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">信箱驗證</div>
+                <div class="detail-value"><span class="badge ${user.emailVerified ? 'badge-jade' : 'badge-cinnabar'}">${user.emailVerified ? '已驗證' : '未驗證'}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-section-title">出生資訊</div>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <div class="detail-label">陽曆生日</div>
+                <div class="detail-value">${user.birthDate ? new Date(user.birthDate).toLocaleDateString('zh-TW') : '-'}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">生辰</div>
+                <div class="detail-value">${escapeHtml(user.birthTime || '-')}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">夏日節約時間</div>
+                <div class="detail-value">${user.dst ? '是' : '否'}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">性別</div>
+                <div class="detail-value">${escapeHtml(user.gender || '-')}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">宗教信仰</div>
+                <div class="detail-value">${escapeHtml(user.religion || '-')}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-section-title">帳戶資訊</div>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <div class="detail-label">會員 ID</div>
+                <div class="detail-value"><code>${user.id}</code></div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">角色</div>
+                <div class="detail-value"><span class="badge ${user.role === 'admin' ? 'badge-gold' : 'badge-muted'}">${user.role === 'admin' ? '管理員' : '用戶'}</span></div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">會員等級</div>
+                <div class="detail-value"><span class="badge ${user.membershipTier === 'pro' ? 'badge-gold' : user.membershipTier === 'basic' ? 'badge-jade' : 'badge-muted'}">${user.membershipTier.toUpperCase()}</span></div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">登入提供者</div>
+                <div class="detail-value">${user.provider || 'email'}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">Google 連結</div>
+                <div class="detail-value"><span class="badge ${user.googleConnected ? 'badge-jade' : 'badge-muted'}">${user.googleConnected ? '已連結' : '未連結'}</span></div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">Line 連結</div>
+                <div class="detail-value"><span class="badge ${user.lineConnected ? 'badge-jade' : 'badge-muted'}">${user.lineConnected ? '已連結' : '未連結'}</span></div>
+              </div>
+              ${user.devices && user.devices.length > 0 ? `
+              <div class="detail-item" style="grid-column: span 2;">
+                <div class="detail-label">使用裝置</div>
+                <div class="detail-value">${user.devices.map(d => `<span class="badge badge-muted" style="margin-right: 4px;">${d}</span>`).join('')}</div>
+              </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-section-title">個人化設定</div>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <div class="detail-label">地區</div>
+                <div class="detail-value">${user.locale || '-'}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">時區</div>
+                <div class="detail-value">${user.timezone || '-'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-section-title">時間資訊</div>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <div class="detail-label">註冊時間</div>
+                <div class="detail-value">${new Date(user.createdAt).toLocaleString('zh-TW')}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">更新時間</div>
+                <div class="detail-value">${new Date(user.updatedAt).toLocaleString('zh-TW')}</div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        openModal('viewUserModal');
+      } catch (err) {
+        console.error('Failed to load user details:', err);
+        alert('載入詳情失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // ISO datetime → <input type=datetime-local> 值(本機時間,無秒)
+    function toLocalInput(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // Edit User
+    async function editUser(userId) {
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/admin/users/${userId}`);
+        const user = await response.json();
+
+        document.getElementById('editUserId').value = user.id;
+        document.getElementById('editUserEmail').value = user.email;
+        document.getElementById('editUserDisplayName').value = user.displayName || '';
+        document.getElementById('editUserName').value = user.name || '';
+        document.getElementById('editUserNickname').value = user.nickname || '';
+        document.getElementById('editUserPhone').value = user.phone || '';
+        document.getElementById('editUserPhoneVerified').value = user.phoneVerified ? 'true' : 'false';
+        document.getElementById('editUserRole').value = user.role;
+        document.getElementById('editUserTier').value = user.membershipTier;
+        document.getElementById('editUserMembershipExpiresAt').value = user.membershipExpiresAt ? toLocalInput(user.membershipExpiresAt) : '';
+        document.getElementById('editUserMcpPlan').value = user.mcpPlan || 'none';
+        document.getElementById('editUserMcpExpiresAt').value = user.mcpExpiresAt ? toLocalInput(user.mcpExpiresAt) : '';
+        document.getElementById('editUserLocale').value = user.locale || '';
+        document.getElementById('editUserTimezone').value = user.timezone || '';
+        document.getElementById('editUserBirthDate').value = user.birthDate ? new Date(user.birthDate).toISOString().split('T')[0] : '';
+        document.getElementById('editUserBirthTime').value = user.birthTime || '';
+        document.getElementById('editUserDst').value = user.dst ? 'true' : 'false';
+        document.getElementById('editUserGender').value = user.gender || '';
+        document.getElementById('editUserReligion').value = user.religion || '';
+
+        // Set device checkboxes
+        document.querySelectorAll('input[name="editUserDevices"]').forEach(cb => {
+          cb.checked = user.devices && user.devices.includes(cb.value);
+        });
+
+        document.getElementById('editUserError').classList.remove('show');
+
+        openModal('editUserModal');
+      } catch (err) {
+        console.error('Failed to load user for edit:', err);
+        alert('載入失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function submitEditUser() {
+      const userId = document.getElementById('editUserId').value;
+      const displayName = document.getElementById('editUserDisplayName').value;
+      const name = document.getElementById('editUserName').value;
+      const nickname = document.getElementById('editUserNickname').value;
+      const phone = document.getElementById('editUserPhone').value;
+      const phoneVerified = document.getElementById('editUserPhoneVerified').value === 'true';
+      const role = document.getElementById('editUserRole').value;
+      const membershipTier = document.getElementById('editUserTier').value;
+      const locale = document.getElementById('editUserLocale').value;
+      const timezone = document.getElementById('editUserTimezone').value;
+      const birthDate = document.getElementById('editUserBirthDate').value;
+      const birthTime = document.getElementById('editUserBirthTime').value;
+      const dst = document.getElementById('editUserDst').value === 'true';
+      const gender = document.getElementById('editUserGender').value;
+      const religion = document.getElementById('editUserReligion').value;
+      const membershipExpiresAt = document.getElementById('editUserMembershipExpiresAt').value;
+      const mcpPlan = document.getElementById('editUserMcpPlan').value;
+      const mcpExpiresAt = document.getElementById('editUserMcpExpiresAt').value;
+
+      // Get selected devices
+      const devices = Array.from(document.querySelectorAll('input[name="editUserDevices"]:checked')).map(cb => cb.value);
+
+      const updateData = {};
+      if (displayName) updateData.displayName = displayName;
+      if (name) updateData.name = name;
+      if (nickname) updateData.nickname = nickname;
+      if (phone) updateData.phone = phone;
+      updateData.phoneVerified = phoneVerified;
+      if (role) updateData.role = role;
+      if (membershipTier) updateData.membershipTier = membershipTier;
+      if (membershipExpiresAt) updateData.membershipExpiresAt = new Date(membershipExpiresAt).toISOString();
+      if (mcpPlan) updateData.mcpPlan = mcpPlan;
+      if (mcpExpiresAt) updateData.mcpExpiresAt = new Date(mcpExpiresAt).toISOString();
+      if (locale) updateData.locale = locale;
+      if (timezone) updateData.timezone = timezone;
+      if (birthDate) updateData.birthDate = birthDate;
+      if (birthTime) updateData.birthTime = birthTime;
+      updateData.dst = dst;
+      if (gender) updateData.gender = gender;
+      if (religion) updateData.religion = religion;
+      if (devices.length > 0) updateData.devices = devices;
+
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/admin/users/${userId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(updateData)
+        });
+
+        if (response.ok) {
+          closeModal('editUserModal');
+          loadUsers(currentPage);
+        } else {
+          const err = await response.json();
+          const errorDiv = document.getElementById('editUserError');
+          errorDiv.textContent = err.error?.message || '更新失敗';
+          errorDiv.classList.add('show');
+        }
+      } catch (err) {
+        console.error('Failed to edit user:', err);
+        const errorDiv = document.getElementById('editUserError');
+        errorDiv.textContent = '更新失敗';
+        errorDiv.classList.add('show');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Delete User
+    let deleteTargetId = null;
+    let deleteTargetEmail = null;
+
+    function deleteUser(userId, email) {
+      deleteTargetId = userId;
+      deleteTargetEmail = email;
+      document.getElementById('deleteConfirmText').textContent = `確定要刪除會員「${email}」嗎？`;
+      openModal('deleteConfirmModal');
+    }
+
+    async function confirmDelete() {
+      if (!deleteTargetId) return;
+
+      showLoading(true);
+      try {
+        const response = await apiRequest(`/api/v1/admin/users/${deleteTargetId}`, { method: 'DELETE' });
+        if (response.ok) {
+          closeModal('deleteConfirmModal');
+          loadUsers(currentPage);
+          deleteTargetId = null;
+          deleteTargetEmail = null;
+        } else {
+          const err = await response.json();
+          alert(err.error?.message || '刪除失敗');
+        }
+      } catch (err) {
+        console.error('Failed to delete user:', err);
+        alert('刪除失敗');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Create User
+    function showCreateUserModal() {
+      document.getElementById('createUserForm').reset();
+      document.getElementById('createUserError').classList.remove('show');
+      openModal('createUserModal');
+    }
+
+    async function submitCreateUser() {
+      const email = document.getElementById('createUserEmail').value;
+      const password = document.getElementById('createUserPassword').value;
+      const displayName = document.getElementById('createUserDisplayName').value;
+      const role = document.getElementById('createUserRole').value;
+
+      if (!email || !password) {
+        const errorDiv = document.getElementById('createUserError');
+        errorDiv.textContent = '請填寫所有必填欄位';
+        errorDiv.classList.add('show');
+        return;
+      }
+
+      if (password.length < 8) {
+        const errorDiv = document.getElementById('createUserError');
+        errorDiv.textContent = '密碼長度至少8個字元';
+        errorDiv.classList.add('show');
+        return;
+      }
+
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            email,
+            password,
+            displayName: displayName || undefined,
+            role: role || 'user',
+          })
+        });
+
+        if (response.ok) {
+          closeModal('createUserModal');
+          loadUsers(1);
+        } else {
+          const err = await response.json();
+          const errorDiv = document.getElementById('createUserError');
+          errorDiv.textContent = err.error?.message || '創建失敗';
+          errorDiv.classList.add('show');
+        }
+      } catch (err) {
+        console.error('Failed to create user:', err);
+        const errorDiv = document.getElementById('createUserError');
+        errorDiv.textContent = '創建失敗';
+        errorDiv.classList.add('show');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Create Role
+    function showCreateRoleModal() {
+      document.getElementById('createRoleForm').reset();
+      document.getElementById('createRoleError').classList.remove('show');
+      openModal('createRoleModal');
+    }
+
+    async function submitCreateRole() {
+      const name = document.getElementById('createRoleName').value;
+      const displayName = document.getElementById('createRoleDisplayName').value;
+      const description = document.getElementById('createRoleDescription').value;
+      const permissionsStr = document.getElementById('createRolePermissions').value;
+
+      if (!name || !displayName) {
+        const errorDiv = document.getElementById('createRoleError');
+        errorDiv.textContent = '請填寫所有必填欄位';
+        errorDiv.classList.add('show');
+        return;
+      }
+
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/roles', {
+          method: 'POST',
+          body: JSON.stringify({
+            name,
+            displayName,
+            description: description || undefined,
+            permissions: permissionsStr ? permissionsStr.split(',').map(p => p.trim()).filter(Boolean) : []
+          })
+        });
+
+        if (response.ok) {
+          closeModal('createRoleModal');
+          loadRoles();
+        } else {
+          const err = await response.json();
+          const errorDiv = document.getElementById('createRoleError');
+          errorDiv.textContent = err.error?.message || '創建失敗';
+          errorDiv.classList.add('show');
+        }
+      } catch (err) {
+        console.error('Failed to create role:', err);
+        const errorDiv = document.getElementById('createRoleError');
+        errorDiv.textContent = '創建失敗';
+        errorDiv.classList.add('show');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Delete Role
+    async function deleteRole(roleId) {
+      if (!confirm('確定要刪除這個角色嗎？')) return;
+
+      try {
+        const response = await apiRequest(`/api/v1/roles/${roleId}`, { method: 'DELETE' });
+        if (response.ok) {
+          loadRoles();
+        } else {
+          const err = await response.json();
+          alert(err.error?.message || '刪除失敗');
+        }
+      } catch (err) {
+        console.error('Failed to delete role:', err);
+        alert('刪除失敗');
+      }
+    }
+
+    // Initialize after DOM is fully loaded
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initModalCloseButtons);
+    } else {
+      initModalCloseButtons();
+    }
+  
+    // ─── 收款與客服設定 ───
+    const SETTINGS_FIELDS = [
+      { key: "studio_name", label: "工作室名稱", type: "text", hint: "對外顯示的工作室名稱" },
+      { key: "support_line_id", label: "客服 LINE 官方帳號 ID", type: "text", hint: "例如: @atlasgo" },
+      { key: "support_email", label: "客服 Email", type: "email", hint: "用戶可聯繫的客服信箱" },
+      { key: "billing_email", label: "撤回贊助 Email", type: "email", hint: "處理撤回/退費的聯絡信箱" },
+      { key: "bank_account", label: "銀行轉帳收款帳戶", type: "text", hint: "銀行名+分行+帳號+戶名" },
+      { key: "line_pay_id", label: "LINE Pay 好友 ID", type: "text", hint: "LINE Pay 收款 ID" },
+      { key: "jkopay_id", label: "街口支付 ID", type: "text", hint: "街口支付收款 ID" },
+      { key: "yearly_multiplier", label: "年贊助優惠倍率(月)", type: "number", hint: "預設 10 = 年繳 10 個月費用,年省 2 個月" },
+      { key: "vip_expiry_policy", label: "VIP 房到期政策", type: "select",
+        options: [
+          { v: "suspend", t: "暫停保留(續訂可原房恢復)" },
+          { v: "release", t: "釋放回池(續訂重新分配)" },
+        ],
+        hint: "會籍到期時系統自動處理方式；管理員仍可隨時手動暫停/釋放。" },
+    ];
+
+    async function loadSettings() {
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/admin/settings');
+        const data = await response.json();
+        const grid = document.getElementById('settingsGrid');
+        grid.innerHTML = SETTINGS_FIELDS.map(f => `
+          <div style="margin-bottom:12px;">
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;">${f.label}</label>
+            ${f.type === 'select'
+              ? `<select id="set-${f.key}" style="width:100%;padding:10px 14px;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:14px;">${
+                  (f.options || []).map(o => `<option value="${o.v}" ${(data[f.key]||'') === o.v ? 'selected' : ''}>${o.t}</option>`).join('')
+                }</select>`
+              : `<input type="${f.type}" id="set-${f.key}" value="${(data[f.key]||'').replace(/"/g,'&quot;')}"
+              style="width:100%;padding:10px 14px;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:14px;">`}
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${f.hint}</div>
+          </div>`).join('');
+        document.getElementById('settingsSaveMsg').textContent = '';
+      } catch (err) {
+        console.error('Failed to load settings:', err);
+        document.getElementById('settingsSaveMsg').textContent = '載入失敗';
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    document.addEventListener('click', function(e) {
+      if (e.target && e.target.id === 'btnSaveSettings') {
+        saveSettings();
+      }
+    });
+
+    async function saveSettings() {
+      const payload = {};
+      SETTINGS_FIELDS.forEach(f => {
+        const el = document.getElementById('set-' + f.key);
+        if (el) payload[f.key] = el.value;
+      });
+      showLoading(true);
+      try {
+        const response = await apiRequest('/api/v1/admin/settings', {
+          method: 'PUT',
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (response.ok) {
+          document.getElementById('settingsSaveMsg').textContent = '✅ 設定已儲存';
+          document.getElementById('settingsSaveMsg').style.color = 'var(--accent-jade)';
+        } else {
+          document.getElementById('settingsSaveMsg').textContent = data.error?.message || '儲存失敗';
+          document.getElementById('settingsSaveMsg').style.color = 'var(--accent-cinnabar)';
+        }
+      } catch (err) {
+        document.getElementById('settingsSaveMsg').textContent = '儲存失敗: ' + err.message;
+      } finally {
+        showLoading(false);
+      }
+    }
+    // ══════════════════════════════════════════════════════════════
+    // VIP 房管理 + 代客綁定（2026-09-22 階段 1 新增）
+    // ══════════════════════════════════════════════════════════════
+
+    const VIP_TIER_MAP = { free: '免費', basic: '白銀', pro: '黃金', platinum: '尊榮' };
+    const VIP_STATUS_MAP = { active: '啟用中', pending: '待處理', suspended: '已暫停', expired: '已過期', closed: '已釋放' };
+    const VIP_STATUS_COLOR = { active: '#22c55e', pending: '#f59e0b', suspended: '#a855f7', expired: '#94a3b8', closed: '#64748b' };
+
+    async function loadVipRooms() {
+      showLoading(true);
+      try {
+        const [roomsRes, poolRes] = await Promise.all([
+          apiRequest('/api/v1/admin/vip-rooms'),
+          apiRequest('/api/v1/admin/vip-rooms/pool'),
+        ]);
+        const roomsData = await roomsRes.json();
+        const poolData = await poolRes.json();
+
+        const rooms = roomsData.rooms || [];
+        const byStatus = (s) => rooms.filter((r) => r.status === s).length;
+        document.getElementById('vipStatTotal').textContent = rooms.length;
+        document.getElementById('vipStatActive').textContent = byStatus('active');
+        document.getElementById('vipStatPending').textContent = byStatus('pending');
+        document.getElementById('vipStatExpired').textContent = byStatus('expired');
+
+        const tbody = document.getElementById('vipRoomsTableBody');
+        if (rooms.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-secondary);">尚無 VIP 房記錄</td></tr>';
+        } else {
+          tbody.innerHTML = rooms.map((r) => {
+            const color = VIP_STATUS_COLOR[r.status] || '#94a3b8';
+            return `
+              <tr>
+                <td style="font-family:monospace;font-size:13px;">${escapeHtml(r.email || '')}</td>
+                <td>${VIP_TIER_MAP[r.tier] || r.tier || '—'}</td>
+                <td style="font-size:12px;color:var(--text-secondary);">${r.membershipExpiresAt ? new Date(r.membershipExpiresAt).toLocaleDateString('zh-TW') : '—'}</td>
+                <td>${escapeHtml(r.platform || 'telegram')}</td>
+                <td><span style="display:inline-block;padding:2px 10px;border-radius:4px;background:${color}22;color:${color};font-size:12px;font-weight:600;">${VIP_STATUS_MAP[r.status] || r.status}</span></td>
+                <td style="font-size:12px;">
+                  ${r.channelTitle ? `<div style="color:var(--text-primary);">${escapeHtml(r.channelTitle)}</div>` : ''}
+                  <div style="font-family:monospace;color:var(--text-secondary);">${escapeHtml(r.channelId || '—')}</div>
+                  ${r.inviteLink ? `<a href="${escapeHtml(r.inviteLink)}" target="_blank" rel="noopener" style="color:var(--primary);">開啟群組 ↗</a>` : ''}
+                </td>
+                <td style="font-size:12px;color:var(--text-secondary);max-width:260px;">${escapeHtml(r.lastError || '—')}</td>
+                <td style="font-size:12px;color:var(--text-secondary);">${r.createdAt ? new Date(r.createdAt).toLocaleString('zh-TW') : '—'}</td>
+                <td>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${(r.status === 'pending' || r.status === 'suspended')
+                      ? `<button class="btn-action btn-primary" onclick="retryVipRoom('${r.userId}','${escapeHtml(r.email || '')}')">恢復/開通</button>` : ''}
+                    ${r.status === 'active'
+                      ? `<button class="btn-action btn-warning" onclick="suspendVipRoom('${r.userId}','${escapeHtml(r.email || '')}')">暫停</button>` : ''}
+                    ${(r.status === 'pending' || r.status === 'suspended' || r.status === 'expired')
+                      ? `<button class="btn-action btn-danger" onclick="revokeVipRoom('${r.userId}','${escapeHtml(r.email || '')}')">解除(收回)</button>`
+                      : ''}
+                    ${r.status === 'active'
+                      ? `<button class="btn-action btn-danger" onclick="revokeVipRoom('${r.userId}','${escapeHtml(r.email || '')}')">解除(收回)</button>` : ''}
+                    <button class="btn-action" onclick="sendBindInvite('${r.userId}','${escapeHtml(r.email || '')}')">寄邀請</button>
+                    <button class="btn-action" onclick="issueBindLink('${r.userId}','${escapeHtml(r.email || '')}')">複製連結</button>
+                  </div>
+                </td>
+              </tr>`;
+          }).join('');
+        }
+
+        // ── pool ──
+        const stats = poolData.stats || {};
+        document.getElementById('poolStatTotal').textContent = stats.total ?? '—';
+        document.getElementById('poolStatAvailable').textContent = stats.available ?? '—';
+        document.getElementById('poolStatAssigned').textContent = stats.assigned ?? '—';
+        document.getElementById('poolStatDisabled').textContent = stats.disabled ?? '—';
+
+        const poolBody = document.getElementById('vipPoolTableBody');
+        const groups = poolData.groups || [];
+        if (groups.length === 0) {
+          poolBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-secondary);">池子目前是空的（尚未註冊預建群組）</td></tr>';
+        } else {
+          poolBody.innerHTML = groups.map((g) => `
+            <tr>
+              <td>${escapeHtml(g.title || '—')}</td>
+              <td>${escapeHtml(g.platform || 'telegram')}</td>
+              <td style="font-family:monospace;font-size:12px;">${escapeHtml(g.channelId || '')}</td>
+              <td>${VIP_STATUS_MAP[g.status] || g.status}</td>
+              <td style="font-size:12px;">${escapeHtml(g.assignedEmail || g.assignedTo || '—')}</td>
+              <td style="font-size:12px;color:var(--text-secondary);">${escapeHtml(g.lastError || '—')}</td>
+            </tr>`).join('');
+        }
+      } catch (err) {
+        alert('載入 VIP 房失敗: ' + (err.message || ''));
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function retryVipRoom(userId, email) {
+      if (!confirm(`要對 ${email} 重試建立/通知 VIP 房嗎？`)) return;
+      try {
+        const res = await apiRequest(`/api/v1/admin/users/${userId}/vip-room/retry`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('重試失敗: ' + (data.error?.message || data.reason || res.statusText));
+        } else {
+          alert('已重試成功，VIP 房已建立/通知');
+        }
+        loadVipRooms();
+      } catch (err) {
+        alert('重試失敗: ' + (err.message || ''));
+      }
+    }
+
+    // ── 代客綁定：產生一鍵綁定連結 ──
+    async function issueBindLink(userId, email) {
+      try {
+        const res = await apiRequest(`/api/v1/admin/users/${userId}/bind-link`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('產生綁定連結失敗: ' + (data.error?.message || res.statusText));
+          return;
+        }
+        document.getElementById('bindLinkInfo').innerHTML =
+          `會員：<b>${escapeHtml(data.email || email)}</b><br>有效期限：${data.expiresAt ? new Date(data.expiresAt).toLocaleString('zh-TW') : '（短效）'}`;
+        document.getElementById('bindLinkValue').value = data.deepLinks?.telegram || '';
+        openModal('bindLinkModal');
+      } catch (err) {
+        alert('產生綁定連結失敗: ' + (err.message || ''));
+      }
+    }
+
+    function copyBindLink() {
+      const el = document.getElementById('bindLinkValue');
+      if (!el || !el.value) return;
+      el.select();
+      try {
+        navigator.clipboard.writeText(el.value);
+        alert('已複製連結');
+      } catch (e) {
+        document.execCommand('copy');
+        alert('已複製連結');
+      }
+    }
+
+    // ── 手動建立綁定（已知對方 numeric id 時）──
+    function openAdminBindModal() {
+      document.getElementById('adminBindError').textContent = '';
+      document.getElementById('adminBindForm').reset();
+      openModal('adminBindModal');
+    }
+
+    async function submitAdminBind() {
+      const email = document.getElementById('adminBindEmail').value.trim();
+      const platform = document.getElementById('adminBindPlatform').value;
+      const platformUserId = document.getElementById('adminBindPlatformUserId').value.trim();
+      const displayName = document.getElementById('adminBindDisplayName').value.trim();
+      const errBox = document.getElementById('adminBindError');
+      errBox.textContent = '';
+
+      if (!email) { errBox.textContent = '請填會員 Email'; return; }
+      if (!platformUserId) { errBox.textContent = '請填平台 User ID'; return; }
+
+      try {
+        const res = await apiRequest('/api/v1/admin/platforms/bind', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, platform, platform_user_id: platformUserId, display_name: displayName || undefined }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          errBox.textContent = data.error?.message || '綁定失敗';
+          return;
+        }
+        closeModal('adminBindModal');
+        alert('已建立綁定');
+        loadPlatformBindings();
+      } catch (err) {
+        errBox.textContent = err.message || '綁定失敗';
+      }
+    }
+
+    document.getElementById('btnAdminBind')?.addEventListener('click', openAdminBindModal);
+    document.getElementById('btnSubmitAdminBind')?.addEventListener('click', submitAdminBind);
+    document.getElementById('btnCopyBindLink')?.addEventListener('click', copyBindLink);
+    document.getElementById('btnReloadVipRooms')?.addEventListener('click', loadVipRooms);
+
+
+    // ── 階段 1.5：寄送綁定邀請 / 釋放房間 / 解除全部綁定（2026-09-22）──
+    async function sendBindInvite(userId, email) {
+      if (!confirm(`要把綁定邀請信寄到 ${email} 嗎？（一次性連結）`)) return;
+      try {
+        const res = await apiRequest(`/api/v1/admin/users/${userId}/bind-invite`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('寄送失敗: ' + (data.error?.message || res.statusText));
+          return;
+        }
+        if (data.emailSent) {
+          alert(`已寄出綁定邀請信到 ${data.email}`);
+        } else {
+          alert(`信件寄送失敗：${data.emailError || '未知原因'}\n\n仍可手動複製連結給對方：\n${data.deepLink}`);
+        }
+      } catch (err) {
+        alert('寄送失敗: ' + (err.message || ''));
+      }
+    }
+
+    async function revokeVipRoom(userId, email) {
+      if (!confirm(`要「解除（收回）」${email} 的 VIP 房嗎？\n\n• 房間歸還池子（可供下一位會員使用）\n• 該筆 VIP 房紀錄會被刪除（垃圾桶語意；審計紀錄保留）\n\n此動作無法用「恢復」復原，續訂會重新分配房間。`)) return;
+      try {
+        const res = await apiRequest(`/api/v1/admin/users/${userId}/vip-room/revoke`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('解除失敗: ' + (data.reason || data.error?.message || res.statusText));
+        } else {
+          alert(`已解除並收回房間（頻道 ${data.releasedChannelId || '—'}，紀錄已刪除）`);
+        }
+        loadVipRooms();
+      } catch (err) {
+        alert('解除失敗: ' + (err.message || ''));
+      }
+    }
+
+    async function suspendVipRoom(userId, email) {
+      if (!confirm(`要暫停 ${email} 的 VIP 房嗎？\n（保留其專屬房間指派，續訂可原房恢復；不會歸還池子）`)) return;
+      try {
+        const res = await apiRequest(`/api/v1/admin/users/${userId}/vip-room/suspend`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('暫停失敗: ' + (data.reason || data.error?.message || res.statusText));
+        } else {
+          alert('已暫停（房間保留，續訂可恢復）');
+        }
+        loadVipRooms();
+      } catch (err) {
+        alert('暫停失敗: ' + (err.message || ''));
+      }
+    }
+
+    async function releaseVipRoom(userId, email) {
+      if (!confirm(`要釋放 ${email} 佔用的 VIP 房嗎？\n（預建群組會回到池子可再分配；Telegram 群組本身不會被刪除）`)) return;
+      try {
+        const res = await apiRequest(`/api/v1/admin/users/${userId}/vip-room/release`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('釋放失敗: ' + (data.reason || data.error?.message || res.statusText));
+        } else {
+          alert(`已釋放房間（頻道 ${data.releasedChannelId}）並回收到池子`);
+        }
+        loadVipRooms();
+      } catch (err) {
+        alert('釋放失敗: ' + (err.message || ''));
+      }
+    }
+
+    async function unbindAllPlatforms(userId, email) {
+      if (!confirm(`要解除 ${email} 的所有平台綁定（Telegram / Discord / LINE）嗎？`)) return;
+      try {
+        const res = await apiRequest(`/api/v1/admin/users/${userId}/platforms/unbind`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('解除失敗: ' + (data.error?.message || res.statusText));
+        } else {
+          alert(`已解除 ${data.removed.length} 筆綁定` + (data.removed.length ? `\n${data.removed.join('\n')}` : ''));
+        }
+        loadVipRooms();
+        loadPlatformBindings();
+      } catch (err) {
+        alert('解除失敗: ' + (err.message || ''));
+      }
+    }
+</script>
+
+  <!-- View User Modal -->
+  <div class="modal-backdrop" id="viewUserModal">
+    <div class="modal-container wide">
+      <div class="modal-header">
+        <div class="modal-title">會員詳情</div>
+        <button class="modal-close" data-modal="viewUserModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="viewUserBody">
+        <!-- Content populated by JS -->
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="viewUserModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit User Modal -->
+  <div class="modal-backdrop" id="editUserModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">編輯會員</div>
+        <button class="modal-close" data-modal="editUserModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="editUserForm">
+          <input type="hidden" id="editUserId">
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>電子郵件</label>
+              <input type="email" id="editUserEmail" readonly style="opacity: 0.6; cursor: not-allowed;">
+            </div>
+            <div class="form-group-modal">
+              <label>顯示名稱</label>
+              <input type="text" id="editUserDisplayName" placeholder="輸入顯示名稱">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>姓名</label>
+              <input type="text" id="editUserName" placeholder="輸入姓名">
+            </div>
+            <div class="form-group-modal">
+              <label>暱稱</label>
+              <input type="text" id="editUserNickname" placeholder="輸入暱稱">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>手機號碼</label>
+              <input type="tel" id="editUserPhone" placeholder="輸入手機號碼">
+            </div>
+            <div class="form-group-modal">
+              <label>手機驗證</label>
+              <select id="editUserPhoneVerified">
+                <option value="false">未驗證</option>
+                <option value="true">已驗證</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>陽曆生日</label>
+              <input type="date" id="editUserBirthDate">
+            </div>
+            <div class="form-group-modal">
+              <label>生辰</label>
+              <input type="time" id="editUserBirthTime">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>夏日節約時間</label>
+              <select id="editUserDst">
+                <option value="false">否</option>
+                <option value="true">是</option>
+              </select>
+            </div>
+            <div class="form-group-modal">
+              <label>性別</label>
+              <select id="editUserGender">
+                <option value="">未設定</option>
+                <option value="male">男</option>
+                <option value="female">女</option>
+                <option value="other">其他</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>宗教信仰</label>
+              <input type="text" id="editUserReligion" placeholder="例如: 佛教">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>角色 *</label>
+              <select id="editUserRole" required>
+                <option value="user">用戶</option>
+                <option value="admin">管理員</option>
+              </select>
+            </div>
+            <div class="form-group-modal">
+              <label>會員等級 *</label>
+              <select id="editUserTier" required>
+                <option value="free">免費</option>
+                <option value="basic">基本</option>
+                <option value="pro">專業</option>
+                <option value="platinum">尊榮</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>會員到期日(手動開通)</label>
+              <input type="datetime-local" id="editUserMembershipExpiresAt">
+              <div class="form-hint">留空代表永久? 填入讓會員有到期日(不填 = 保持原值)</div>
+            </div>
+            <div class="form-group-modal">
+              <label>MCP 分級(僅尊榮有效)</label>
+              <select id="editUserMcpPlan">
+                <option value="none">無</option>
+                <option value="basic">Basic 入門(+1800)</option>
+                <option value="advanced">Advanced 進階(+1800)</option>
+                <option value="premium">Premium 重量(+3300)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>MCP 到期日</label>
+              <input type="datetime-local" id="editUserMcpExpiresAt">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>地區</label>
+              <input type="text" id="editUserLocale" placeholder="例如: zh-TW">
+            </div>
+            <div class="form-group-modal">
+              <label>時區</label>
+              <input type="text" id="editUserTimezone" placeholder="例如: Asia/Taipei">
+            </div>
+          </div>
+          <div class="form-group-modal">
+            <label>使用裝置</label>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px;">
+              <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--text-secondary);">
+                <input type="checkbox" name="editUserDevices" value="Windows" style="width: auto;"> Windows
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--text-secondary);">
+                <input type="checkbox" name="editUserDevices" value="MacOS" style="width: auto;"> MacOS
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--text-secondary);">
+                <input type="checkbox" name="editUserDevices" value="iOS" style="width: auto;"> iOS
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--text-secondary);">
+                <input type="checkbox" name="editUserDevices" value="Android" style="width: auto;"> Android
+              </label>
+            </div>
+          </div>
+          <div id="editUserError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="editUserModal">取消</button>
+        <button class="modal-btn modal-btn-primary" onclick="submitEditUser()">儲存變更</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create User Modal -->
+  <div class="modal-backdrop" id="createUserModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">新增會員</div>
+        <button class="modal-close" data-modal="createUserModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="createUserForm">
+          <div class="form-group-modal">
+            <label>電子郵件 *</label>
+            <input type="email" id="createUserEmail" placeholder="輸入電子郵件" required>
+          </div>
+          <div class="form-group-modal">
+            <label>密碼 *</label>
+            <input type="password" id="createUserPassword" placeholder="至少8個字元" required>
+            <div class="form-hint">密碼長度至少8個字元</div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-modal">
+              <label>顯示名稱</label>
+              <input type="text" id="createUserDisplayName" placeholder="輸入顯示名稱">
+            </div>
+            <div class="form-group-modal">
+              <label>角色</label>
+              <select id="createUserRole">
+                <option value="user">用戶</option>
+                <option value="admin">管理員</option>
+              </select>
+            </div>
+          </div>
+          <div id="createUserError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="createUserModal">取消</button>
+        <button class="modal-btn modal-btn-primary" onclick="submitCreateUser()">創建會員</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirm Modal -->
+  <div class="modal-backdrop" id="deleteConfirmModal">
+    <div class="modal-container" style="max-width: 420px;">
+      <div class="confirm-body">
+        <div class="confirm-icon">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <div class="confirm-text" id="deleteConfirmText">確定要刪除這個會員嗎？</div>
+        <div class="confirm-subtext">此操作不可恢復，會員的所有資料將被永久刪除。</div>
+      </div>
+      <div class="modal-footer" style="border-top: none; justify-content: center; padding-top: 0;">
+        <button class="modal-btn modal-btn-secondary" data-modal="deleteConfirmModal">取消</button>
+        <button class="modal-btn modal-btn-danger" onclick="confirmDelete()">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Role Modal -->
+  <div class="modal-backdrop" id="createRoleModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">新增角色</div>
+        <button class="modal-close" data-modal="createRoleModal">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="createRoleForm">
+          <div class="form-group-modal">
+            <label>角色名稱（英文標識） *</label>
+            <input type="text" id="createRoleName" placeholder="例如: editor" required>
+            <div class="form-hint">用於系統識別，只能使用英文字母和底線</div>
+          </div>
+          <div class="form-group-modal">
+            <label>顯示名稱 *</label>
+            <input type="text" id="createRoleDisplayName" placeholder="例如: 編輯者" required>
+          </div>
+          <div class="form-group-modal">
+            <label>描述</label>
+            <textarea id="createRoleDescription" placeholder="描述這個角色的用途和權限..."></textarea>
+          </div>
+          <div class="form-group-modal">
+            <label>權限</label>
+            <input type="text" id="createRolePermissions" placeholder="用逗號分隔，例如: read,write,delete">
+            <div class="form-hint">用逗號分隔多個權限</div>
+          </div>
+          <div id="createRoleError" class="form-error"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" data-modal="createRoleModal">取消</button>
+        <button class="modal-btn modal-btn-primary" onclick="submitCreateRole()">創建角色</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

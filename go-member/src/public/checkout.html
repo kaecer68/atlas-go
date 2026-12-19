@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>贊助付款｜ATLAS-GO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/public/styles.css?v=202608221825">
+  <style>
+    .pay-page-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      max-width: 1024px;
+      margin: 0 auto;
+    }
+    .order-summary {
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 12px;
+      padding: 20px 24px;
+      backdrop-filter: blur(8px);
+    }
+    .order-summary h2 {
+      font-family: "Noto Serif TC", serif;
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0 0 14px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .order-row {
+      display: flex; justify-content: space-between; align-items: baseline;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(201,168,76,.06);
+    }
+    .order-row:last-child { border-bottom: none; }
+    .order-row .label { font-size: 13px; color: var(--color-muted-foreground, #98a4b8); }
+    .order-row .value { font-weight: 600; font-size: 15px; }
+    .order-row .amount-value {
+      font-size: 28px; font-weight: 800;
+      font-family: "Noto Serif TC", serif;
+      background: var(--color-gold-gradient, linear-gradient(135deg,#c9a84c,#f3d57a,#a07a2c));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+
+    .methods-block { margin-top: 4px; }
+    .methods-block h2 {
+      font-family: "Noto Serif TC", serif;
+      font-size: 18px; font-weight: 700; margin: 0 0 12px;
+    }
+    .method-radio {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 16px;
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .method-radio:hover { border-color: rgba(201,168,76,.4); }
+    .method-radio.selected {
+      border-color: var(--color-gold, #c9a84c);
+      background: rgba(201,168,76,.08);
+    }
+    .method-radio input[type="radio"] { accent-color: var(--color-gold, #c9a84c); }
+    .method-radio .m-label { font-weight: 600; font-size: 15px; }
+    .method-radio .m-hint { font-size: 12px; color: var(--color-muted-foreground, #98a4b8); }
+
+    .instructions-card {
+      background: linear-gradient(135deg, rgba(201,168,76,.08), rgba(201,168,76,.02));
+      border: 2px solid var(--color-gold, #c9a84c);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-top: 4px;
+    }
+    .instructions-card .i-method {
+      display: inline-block;
+      padding: 3px 10px; border-radius: 999px;
+      background: var(--color-gold, #c9a84c);
+      color: #1a1208;
+      font-size: 11px; font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .instructions-card .i-body {
+      font-size: 16px; line-height: 1.7;
+      white-space: pre-wrap;
+      color: var(--color-foreground, #e8eef5);
+    }
+
+    .support-card {
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 12px;
+      padding: 22px 24px;
+    }
+    .support-card h2 {
+      font-size: 16px; font-weight: 700; margin: 0 0 12px;
+      color: var(--color-gold, #c9a84c);
+    }
+    .support-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 28px;
+      align-items: center;
+    }
+    .support-qr {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .support-qr img {
+      border: 1px solid var(--color-border, rgba(201,168,76,.30));
+      background: #fff;
+      padding: 6px;
+    }
+    .qr-hint {
+      font-size: 12px;
+      color: var(--color-muted-foreground, #98a4b8);
+      text-align: center;
+      line-height: 1.45;
+    }
+    .support-card .row {
+      display: flex; gap: 8px; padding: 6px 0; font-size: 13px;
+      border-bottom: 1px solid rgba(201,168,76,.08);
+    }
+    .support-card .row:last-child { border-bottom: none; }
+    .support-card .row .k { color: var(--color-muted-foreground, #98a4b8); width: 90px; }
+
+    .action-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+    .btn-primary {
+      background: linear-gradient(135deg, #c9a84c, #f3d57a);
+      color: #1a1208; border: none;
+      padding: 14px 28px; border-radius: 10px;
+      font-weight: 700; font-size: 15px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.1); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .success-card {
+      background: rgba(74,124,111,.12);
+      border: 2px solid #4a7c6f;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+    .success-card .check {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: #4a7c6f;
+      color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 32px;
+      margin-bottom: 14px;
+    }
+
+    .need-login-card {
+      background: rgba(8, 16, 32, 0.55);
+      border: 1px solid var(--color-border, rgba(201,168,76,.18));
+      border-radius: 12px;
+      padding: 32px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-shade-radial" aria-hidden="true"></div>
+
+  <main class="relative min-h-screen flex flex-col">
+    <nav class="px-4 sm:px-6 pt-6 max-w-5xl mx-auto w-full flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img id="brandLogo" class="brand-logo" src="/public/assets/img/ATlas-GO-default.png" alt="ATLAS-GO" width="120" height="40">
+        <a href="/dashboard" class="font-display font-bold text-gold-gradient text-lg">ATLAS-GO 付款</a>
+      </div>
+      <a href="/dashboard" class="text-sm text-muted-foreground hover:text-foreground transition-colors">← 返回會員中心</a>
+    </nav>
+
+    <div class="flex-1 px-4 sm:px-6 pb-12 pt-4 w-full max-w-5xl mx-auto">
+      <div id="needLogin" class="hidden need-login-card">
+        <h1 class="text-2xl font-bold mb-4">請先登入</h1>
+        <p class="text-muted-foreground mb-6">付款前請先登入會員帳號。</p>
+        <a href="/login" class="btn-gold inline-block rounded-xl px-6 py-3">前往登入</a>
+      </div>
+
+      <div id="payContent" class="hidden">
+        <header class="mb-6">
+          <p class="mb-1 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">Checkout</p>
+          <h1 class="text-3xl font-black">贊助付款</h1>
+          <p class="text-muted-foreground text-sm mt-2">選擇贊助方案與付款方式,完成匯款後由管理員人工確認(1-3 個工作天)。</p>
+        </header>
+
+        <div class="pay-page-grid">
+          <!-- 訂單摘要 -->
+          <div class="order-summary">
+            <h2>📋 訂單摘要</h2>
+            <div class="order-row">
+              <span class="label">贊助方案</span>
+              <span class="value" id="orderTier">—</span>
+            </div>
+            <div class="order-row">
+              <span class="label">計費週期</span>
+              <span class="value" id="orderCycle">—</span>
+            </div>
+            <div class="order-row">
+              <span class="label">試用期</span>
+              <span class="value" id="orderTrial">—</span>
+            </div>
+            <div class="order-row hidden" id="orderMcpRow">
+              <span class="label">MCP 分級</span>
+              <span class="value" id="orderMcp">—</span>
+            </div>
+            <div class="order-row">
+              <span class="label">應付金額</span>
+              <span class="amount-value" id="orderAmount">NT$ 0</span>
+            </div>
+          </div>
+
+          <!-- MCP 接入分級(差額制;僅 platinum 可選購) -->
+          <div id="mcpSection" class="order-summary hidden">
+            <h2>🤖 MCP 接入分級 <span style="font-size:12px;font-weight:500;color:var(--color-muted-foreground,#98a4b8);margin-left:auto;">僅尊榮贊助者(platinum)可選購</span></h2>
+            <p style="font-size:12px;line-height:1.6;color:var(--color-muted-foreground,#98a4b8);margin:0 0 12px;">
+              採<strong style="color:var(--color-gold,#c9a84c);">差額制</strong>:以下加購金額為在 platinum 月費(NT$1,200)之上額外加上;若您不需要 MCP 接入,選擇「入門」即可(加購 NT$0,已含在 platinum)。
+            </p>
+            <select id="mcpPlanSelect" style="width:100%;padding:12px 14px;border-radius:10px;background:rgba(8,16,32,.85);border:1px solid var(--color-border,rgba(201,168,76,.18));color:var(--color-foreground,#e8eef5);font-size:14px;">
+              <option value="basic">入門 mcp_basic — 200 查詢/日 + LLM 30/日 — 加購 NT$0(含在 platinum)</option>
+              <option value="advanced">進階 mcp_advanced — 1,000 查詢/日 + LLM 100/日 — 加購 NT$+1,800</option>
+              <option value="premium">重量 mcp_premium — 查詢無限 + LLM 自備 key — 加購 NT$+3,300</option>
+            </select>
+          </div>
+
+          <!-- 付款方式 -->
+          <div class="methods-block">
+            <h2>💳 付款方式</h2>
+            <label class="method-radio selected" data-method="bank_transfer">
+              <input type="radio" name="payMethod" value="bank_transfer" checked>
+              <div>
+                <div class="m-label">銀行轉帳</div>
+                <div class="m-hint">轉帳至工作室帳戶,Email 通知完成</div>
+              </div>
+            </label>
+            <label class="method-radio" data-method="line_pay">
+              <input type="radio" name="payMethod" value="line_pay">
+              <div>
+                <div class="m-label">LINE Pay</div>
+                <div class="m-hint">轉帳至 LINE Pay 好友 ID,即時到帳</div>
+              </div>
+            </label>
+            <label class="method-radio" data-method="jkopay">
+              <input type="radio" name="payMethod" value="jkopay">
+              <div>
+                <div class="m-label">街口支付</div>
+                <div class="m-hint">轉帳至街口 ID,即時到帳</div>
+              </div>
+            </label>
+          </div>
+
+          <!-- 收款指引 -->
+          <div class="instructions-card">
+            <span class="i-method" id="instMethod">銀行轉帳</span>
+            <div class="i-body" id="instBody">載入中…</div>
+          </div>
+
+          <!-- 客服支援(左資訊、右 Discord QR) -->
+          <div class="support-card">
+            <div class="support-grid">
+              <div>
+                <h2>📞 付款問題聯絡客服</h2>
+                <div class="row"><span class="k">工作室</span><span id="supStudio">—</span></div>
+                <div class="row"><span class="k">客服 Email</span><span id="supEmail">—</span></div>
+                <div class="row"><span class="k">客服 LINE</span><span id="supLine">—</span></div>
+              </div>
+              <div class="support-qr">
+                <img src="/public/assets/qr/qr-discord.png?v=20260820"
+                     alt="官方社群 Discord QR Code"
+                     width="160" height="160"
+                     class="rounded-lg" />
+                <div class="qr-hint">掃描加入 Discord 官方社群<br>即時客服回覆</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 操作區 -->
+          <div id="actionArea" class="action-bar">
+            <button id="btnConfirm" class="btn-primary">✓ 我已完成匯款,等待管理員確認</button>
+            <a href="/dashboard" class="btn-ghost-gold rounded-xl px-6 py-3 text-sm">取消</a>
+          </div>
+
+          <div id="successArea" class="hidden success-card">
+            <div class="check">✓</div>
+            <h2 class="text-2xl font-bold mb-3">已收到訂單</h2>
+            <p class="text-sm text-muted-foreground mb-2">訂單編號: <code id="successOrderId">—</code></p>
+            <p class="text-sm text-muted-foreground mb-5">管理員會在 1-3 個工作天內人工確認並開通您的會員權限。</p>
+            <a href="/dashboard" class="btn-gold inline-block rounded-xl px-6 py-3">返回會員中心</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const token = localStorage.getItem("go_member_token") || "";
+    let currentTier = "basic";
+    let currentCycle = "quarterly"; // 預設季贊助(無 cycle 參數時)
+    let currentMcpPlan = "none";
+    let planData = null;
+    let trialActive = false;
+
+    const TIER_NAME = { free: "一般觀眾", basic: "白銀贊助者", pro: "黃金贊助者", platinum: "尊榮贊助者" };
+    const METHOD_NAME = { bank_transfer: "銀行轉帳", line_pay: "LINE Pay", jkopay: "街口支付" };
+    const CYCLE_NAME = {
+      monthly: "月贊助",
+      quarterly: "季贊助(3 個月費用)",
+      yearly: "年贊助(10 個月費用,省 2 個月)",
+    };
+
+    // 定價 SSOT(與後端 TIER_PRICE / MCP_ADDON_PRICE 一致,差額制)
+    const TIER_PRICE = { free: 0, basic: 300, pro: 600, platinum: 1200 };
+    const MCP_ADDON_PRICE = { none: 0, basic: 0, advanced: 1800, premium: 3300 }; // basic 含在 platinum(加購 0)
+    const MCP_NAME = { none: "未選購", basic: "入門 MCP(basic)", advanced: "進階 MCP(advanced)", premium: "重量 MCP(premium)" };
+    const YEARLY_MULTIPLIER = 10; // 年繳 = 10 個月費用(與後端 yearly multiplier 一致)
+
+    const api = (url, opts = {}) => fetch(url, {
+      ...opts,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        ...(opts.headers || {}),
+      },
+    });
+
+    function $(id) { return document.getElementById(id); }
+
+    async function loadInstructions(method) {
+      const r = await fetch(`/api/v1/payments/instructions?method=${method}`, {
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!r.ok) throw new Error("取得付款指引失敗");
+      return r.json();
+    }
+
+    async function switchMethod(method) {
+      $("instMethod").textContent = METHOD_NAME[method] || method;
+      // 標記選中
+      document.querySelectorAll(".method-radio").forEach(el => {
+        el.classList.toggle("selected", el.dataset.method === method);
+      });
+      try {
+        const inst = await loadInstructions(method);
+        $("instBody").textContent = inst.instructions || "(無)";
+      } catch (e) {
+        $("instBody").textContent = "載入失敗,請重新整理";
+      }
+    }
+
+    // MCP 分級:僅 platinum 可選購;否則固定 none 並隱藏
+    function setupMcpSection() {
+      const isPlatinum = currentTier === "platinum";
+      $("mcpSection").classList.toggle("hidden", !isPlatinum);
+      currentMcpPlan = isPlatinum ? ($("mcpPlanSelect").value || "basic") : "none";
+      $("mcpPlanSelect").addEventListener("change", e => {
+        currentMcpPlan = e.target.value;
+        updateSummary();
+      });
+    }
+
+    // 重新渲染訂單摘要(金額 = TIER_PRICE + MCP_ADDON;年繳 ×10,季繳 ×3)
+    function updateSummary() {
+      const plan = (planData?.plans || []).find(p => p.tierId === currentTier);
+      $("orderTier").textContent = plan ? (plan.displayName || plan.name) : (TIER_NAME[currentTier] || currentTier);
+      $("orderCycle").textContent = CYCLE_NAME[currentCycle] || currentCycle;
+
+      const isPlatinum = currentTier === "platinum";
+      $("orderMcpRow").classList.toggle("hidden", !isPlatinum);
+      const addon = MCP_ADDON_PRICE[currentMcpPlan];
+      $("orderMcp").textContent = isPlatinum
+        ? `${MCP_NAME[currentMcpPlan] || currentMcpPlan}${addon ? ` (+NT$${addon.toLocaleString()})` : ""}`
+        : "未選購";
+
+      const base = TIER_PRICE[currentTier];
+      let total = (Number.isFinite(base) ? base : 0) + (Number.isFinite(addon) ? addon : 0);
+      if (currentCycle === "yearly") total *= YEARLY_MULTIPLIER;
+      else if (currentCycle === "quarterly") total *= 3; // 季付 = 3 個月費用(無折扣)
+      $("orderAmount").textContent = total > 0 ? "NT$ " + total.toLocaleString() : "—";
+    }
+
+    async function init() {
+      if (!token) {
+        $("needLogin").classList.remove("hidden");
+        return;
+      }
+      $("payContent").classList.remove("hidden");
+
+      // 讀 URL 參數(無 cycle 參數 → 預設季贊助 quarterly)
+      const url = new URL(location.href);
+      currentTier = url.searchParams.get("tier") || "basic";
+      currentCycle = url.searchParams.get("cycle") || "quarterly";
+
+      // MCP 分級:僅 platinum 可選購;否則固定 none(隱藏)
+      setupMcpSection();
+
+      // 載入 dashboard 拿 tier / trial / 方案價
+      try {
+        const r = await api("/api/v1/membership/dashboard");
+        if (!r.ok) throw new Error("無法載入會員資料");
+        const data = await r.json();
+        planData = data;
+        const trialEndsAt = data.membership?.trialEndsAt;
+        trialActive = trialEndsAt && new Date(trialEndsAt) > new Date();
+
+        // 訂單摘要(金額 = TIER_PRICE + MCP_ADDON;年繳 ×10)
+        $("orderTrial").textContent = trialActive ? `試用期內(尚餘 ${Math.ceil((new Date(trialEndsAt) - new Date()) / 86400000)} 天,完成付款後可享完整權益)` : "—";
+        updateSummary();
+
+        // 客服資訊(從 settings via trial or 預設)
+        try {
+          // settings 不公開 API,先放佔位(可在 checkout response 取得)
+        } catch (_) {}
+      } catch (e) {
+        console.error(e);
+        alert("載入失敗:" + e.message);
+        location.href = "/dashboard";
+        return;
+      }
+
+      // 載入客服聯絡資訊(從 settings)— 立即顯示,不等按下確認
+      try {
+        const sr = await fetch("/api/v1/payments/support", {
+          headers: { Authorization: "Bearer " + token },
+        });
+        if (sr.ok) {
+          const sup = await sr.json();
+          $("supStudio").textContent = sup.studio || "(未設定)";
+          $("supEmail").textContent = sup.email || "(未設定)";
+          $("supLine").textContent = sup.lineId || "(未設定)";
+        }
+      } catch (_) {}
+
+      // 載入預設付款方式(bank_transfer)的指引
+      await switchMethod("bank_transfer");
+
+      // radio 切換
+      document.querySelectorAll("input[name=payMethod]").forEach(r => {
+        r.addEventListener("change", e => switchMethod(e.target.value));
+      });
+      document.querySelectorAll(".method-radio").forEach(el => {
+        el.addEventListener("click", () => {
+          const m = el.dataset.method;
+          const input = el.querySelector("input");
+          input.checked = true;
+          switchMethod(m);
+        });
+      });
+
+      // 確認按鈕
+      $("btnConfirm").addEventListener("click", confirmCheckout);
+    }
+
+    async function confirmCheckout() {
+      const method = document.querySelector("input[name=payMethod]:checked")?.value || "bank_transfer";
+      $("btnConfirm").disabled = true;
+      $("btnConfirm").textContent = "處理中…";
+
+      try {
+        const r = await api("/api/v1/payments/checkout", {
+          method: "POST",
+          body: JSON.stringify({
+            tier: currentTier,
+            mcpPlan: currentMcpPlan, // 非 platinum 時固定為 none(後端亦會驗證)
+            cycle: currentCycle,
+            paymentMethod: method,
+          }),
+        });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          throw new Error(err.error?.message || "建立訂單失敗");
+        }
+        const data = await r.json();
+        // 成功(manual 模式,NewebPay 留第二階段)
+        if (data.mode === "newebpay") {
+          // 暫不處理(NewebPay 還沒接好)
+          alert("NewebPay 自動跳轉尚未啟用,請改用人工對帳方式");
+          $("btnConfirm").disabled = false;
+          $("btnConfirm").textContent = "✓ 我已完成匯款,等待管理員確認";
+          return;
+        }
+        // 顯示成功 + 填客服
+        $("orderTier").parentElement.parentElement.classList.add("hidden"); // 隱藏訂單摘要(可選)
+        $("mcpSection").classList.add("hidden"); // 隱藏 MCP 分級區塊
+        $("successOrderId").textContent = data.merchantOrderNo || data.orderId;
+        // 客服資訊(從 response)
+        if (data.support) {
+          $("supStudio").textContent = data.support.studio || "—";
+          $("supEmail").textContent = data.support.email || "—";
+          $("supLine").textContent = data.support.lineId || "—";
+        }
+        // 更新指引為 response 的版本
+        if (data.instructions) {
+          $("instMethod").textContent = data.label || METHOD_NAME[method];
+          $("instBody").textContent = data.instructions;
+        }
+        $("actionArea").classList.add("hidden");
+        $("successArea").classList.remove("hidden");
+      } catch (e) {
+        alert(e.message);
+        $("btnConfirm").disabled = false;
+        $("btnConfirm").textContent = "✓ 我已完成匯款,等待管理員確認";
+      }
+    }
+
+    init();
+  </script>
+<script>
+  // 品牌 logo:從 active-logo API 拿,失敗 fallback 到 built-in 預設
+  (function () {
+    const img = document.getElementById("brandLogo");
+    if (!img) return;
+    const FALLBACK = "/public/assets/img/ATlas-GO-default.png";
+    img.onerror = function () { img.onerror = null; img.src = FALLBACK; };
+    fetch("/api/v1/brand/active-logo", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no active logo"); return r.json(); })
+      .then(function (data) {
+        if (data && data.url && /^\/public\/uploads\/logos\/[A-Za-z0-9._-]+$/.test(data.url)) {
+          img.src = data.url;
+        } else {
+          img.src = FALLBACK;
+        }
+      })
+      .catch(function () { img.src = FALLBACK; });
+  })();
+</script>
+</body>
+</html>

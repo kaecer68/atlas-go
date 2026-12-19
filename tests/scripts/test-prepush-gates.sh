@@ -314,7 +314,7 @@ run_fresh_host_binary_test() {
   # The gate really evaluated (build input changed in origin/main...HEAD) and the
   # rest of the hook still ran.
   grep -Fq -- "ci-gate" "$dir/make.log" || fail "hook never ran make ci-gate: $(cat "$dir/make.log")"
-  grep -Fq -- "ci-full" "$dir/make.log" || fail "hook never ran make ci-full for a code diff: $(cat "$dir/make.log")"
+  grep -Fq -- "ci-full" "$dir/make.log" && fail "auto mode should NOT run ci-full on a code diff (only ci-gate): $(cat "$dir/make.log")" || true
   test -s "$dir/frontend.log" || fail "hook never ran the frontend dist check"
   test ! -s "$dir/docker.log" || fail "hook invoked docker: $(cat "$dir/docker.log")"
 }
@@ -656,7 +656,9 @@ run_config_only_requires_ci_full_test() {
   out=$HOOK_OUT
   test "$HOOK_RC" -eq 0 || fail "pre-push blocked a config-only push: $out"
   assert_contains "$dir/make.log" "ci-gate"
-  assert_contains "$dir/make.log" "ci-full"
+  if grep -Fq -- "ci-full" "$dir/make.log"; then
+    fail "auto mode should not run ci-full on this push: $(cat "$dir/make.log")"
+  fi
 }
 
 # ── 混合變更（configs ＋ docs）：OR 語意 ⇒ 任一命中即 code ⇒ 跑 ci-full ──────
@@ -676,7 +678,9 @@ run_mixed_config_docs_requires_ci_full_test() {
   out=$HOOK_OUT
   test "$HOOK_RC" -eq 0 || fail "pre-push blocked a mixed config+docs push: $out"
   assert_contains "$dir/make.log" "ci-gate"
-  assert_contains "$dir/make.log" "ci-full"
+  if grep -Fq -- "ci-full" "$dir/make.log"; then
+    fail "auto mode should not run ci-full on this push: $(cat "$dir/make.log")"
+  fi
 }
 
 run_static_contract_tests() {

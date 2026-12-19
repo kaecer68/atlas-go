@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.goluck.go-member</string>
+<key>ProgramArguments</key>
+<array><string>/bin/bash</string><string>/Users/kaecer/workspace/go-member/scripts/start-host.sh</string></array>
+<key>WorkingDirectory</key><string>/Users/kaecer/workspace/go-member</string>
+<key>EnvironmentVariables</key>
+<dict><key>PATH</key><string>/usr/local/bin:/usr/bin:/bin:$HOME/.pg0/installation/18.1.0/bin</string></dict>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><true/>
+<key>StandardOutPath</key><string>/Users/kaecer/Library/Logs/go-member.out.log</string>
+<key>StandardErrorPath</key><string>/Users/kaecer/Library/Logs/go-member.err.log</string>
+</dict></plist>

@@ -1,0 +1,216 @@
+name: Go Member CI
+
+# 2026-12-19：go-member 併入 atlas monorepo 後，所有指令以 go-member/ 為 working-directory。
+# - 原 go-member repo 的 self-hosted runner 註冊在舊 repo，atlas-go 沒有該 runner
+#   ⇒ 依賴會永遠 QUEUED；改用 atlas-go 已可用的 GitHub-hosted ubuntu-latest + service containers。
+# - 原 go-member-ssot-check.yml 的 4 個 SSOT jobs 合併進本 workflow 的單一 CI job
+#   （省 4 個 check 與 4 次 runner 啟動，SSOT 檢查仍是 blocking step）。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'go-member/**'
+      - '.github/workflows/go-member-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'go-member/**'
+      - '.github/workflows/go-member-ci.yml'
+
+concurrency:
+  group: go-member-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: go-member
+
+jobs:
+  ci:
+    name: go-member CI (SSOT + typecheck + test + build + smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: go_member_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      # go-member ci-full sets EMAIL_DISABLED=1 itself; keep it explicit for any manual command too.
+      EMAIL_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # ci-full.sh probes 127.0.0.1:5432/6379 and calls psql/pg_isready/redis-cli/nc.
+      # ubuntu-latest 沒有一致預裝這些 CLI，明確安裝（service containers 已提供 DB/Redis）。
+      - name: Install Postgres/Redis client tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client redis-tools netcat-openbsd
+
+      # ── SSOT checks (formerly go-member-ssot-check.yml) ────────────────
+      - name: SSOT — proto drift (contracts vs src)
+        run: |
+          if ! diff -q contracts/proto/member.proto src/grpc/proto/member.proto > /dev/null; then
+            echo "❌ proto drift: contracts/proto/member.proto ≠ src/grpc/proto/member.proto"
+            echo "  Fix: cp contracts/proto/member.proto src/grpc/proto/member.proto"
+            echo "       npm run build (自動複製到 dist)"
+            exit 1
+          fi
+          if ! grep -q 'TIER_PLATINUM' contracts/proto/member.proto; then
+            echo "❌ contracts/proto/member.proto 缺少 TIER_PLATINUM(hermes-authz 已加)"
+            exit 1
+          fi
+          echo "✅ contracts/proto/member.proto == src/grpc/proto/member.proto (含 TIER_PLATINUM)"
+
+      - name: SSOT — fixtures & handlers tier-permissions
+        run: |
+          if [ ! -f fixtures/tier-permissions.json ]; then
+            echo "❌ fixtures/tier-permissions.json 不存在"
+            echo "  執行: bash scripts/sync-tier-permissions.sh(從 hermes-authz 拉)"
+            exit 1
+          fi
+          if ! jq -e '.tier_permissions | has("free") and has("basic") and has("pro") and has("platinum")' fixtures/tier-permissions.json > /dev/null; then
+            echo "❌ fixtures/tier-permissions.json 缺少 4 個 tier"
+            exit 1
+          fi
+          if ! jq -e '.tier_permissions.platinum | index("mcp.access")' fixtures/tier-permissions.json > /dev/null; then
+            echo "❌ fixtures/tier-permissions.json platinum 缺少 mcp.access"
+            exit 1
+          fi
+          echo "✅ fixtures/tier-permissions.json valid (4 tiers, platinum含 mcp.access)"
+          if grep -qE 'const\s+TIER_PERMISSIONS\s*[:=]' src/grpc/handlers.ts; then
+            echo "❌ handlers.ts 重新出現 hardcoded TIER_PERMISSIONS dict"
+            exit 1
+          fi
+          if ! grep -q 'tierPermissionsService' src/grpc/handlers.ts; then
+            echo "❌ handlers.ts 未引用 tierPermissionsService"
+            exit 1
+          fi
+          echo "✅ handlers.ts 使用 tierPermissionsService(無 hardcode dict)"
+
+      - name: SSOT — src/routes/membership.ts tier-permissions drift
+        run: |
+          python3 - <<'PYEOF'
+          import json, re, sys
+
+          with open('fixtures/tier-permissions.json') as f:
+              fixtures = json.load(f)
+          with open('src/routes/membership.ts') as f:
+              ts = f.read()
+
+          m = re.search(r'const\s+TIER_PERMISSIONS\s*[:=][^\{]*\{([^}]+)\}\s*;', ts, re.DOTALL)
+          if not m:
+              print("❌ TIER_PERMISSIONS dict not found in src/routes/membership.ts")
+              sys.exit(1)
+          block = m.group(1)
+
+          ts_tiers = {}
+          for tm in re.finditer(r'(\w+)\s*:\s*\[([^\]]*)\]', block):
+              tier = tm.group(1)
+              perms = re.findall(r'"([^"]+)"', tm.group(2))
+              ts_tiers[tier] = sorted(perms)
+
+          ok = True
+          for tier in ['free', 'basic', 'pro', 'platinum']:
+              expected = sorted(fixtures['tier_permissions'].get(tier, []))
+              actual = ts_tiers.get(tier, [])
+              if actual == expected:
+                  print(f"  ✅ {tier}: {actual}")
+              else:
+                  ok = False
+                  print(f"  ❌ {tier}: {actual} expected={expected}")
+
+          if not ok:
+              print("❌ src/routes/membership.ts TIER_PERMISSIONS 與 fixtures 不一致")
+              sys.exit(1)
+          print("✅ src/routes/membership.ts TIER_PERMISSIONS 全部 4 個 tier 與 fixtures 同步")
+          PYEOF
+
+      - name: SSOT — quota.service.ts anchors
+        run: |
+          python3 - <<'PYEOF'
+          import re, sys
+
+          with open('src/services/quota.service.ts') as f:
+              ts = f.read()
+
+          anchors = {}
+          for m in re.finditer(r'SSOT-ANCHOR\s+(\w+_limits):([^\n]+)', ts):
+              anchors[m.group(1)] = dict(
+                  kv.split('=') for kv in m.group(2).strip().split(',')
+              )
+
+          dicts = {}
+          for name in ['MCP_LIMITS', 'CHAT_LIMITS']:
+              m = re.search(r'const\s+' + name + r'\s*[:=][^\{]*\{([^}]+)\}', ts, re.DOTALL)
+              if not m:
+                  print(f"❌ {name} dict not found")
+                  sys.exit(1)
+              vals = {}
+              for vm in re.finditer(r'(\w+)\s*:\s*([^,}]+)', m.group(1)):
+                  key = vm.group(1)
+                  val = vm.group(2).strip()
+                  if 'POSITIVE_INFINITY' in val or 'Infinity' in val:
+                      val = 'inf'
+                  vals[key] = val
+              dicts[name] = vals
+
+          ok = True
+          for anchor_name, dict_name in [('mcp_limits', 'MCP_LIMITS'), ('chat_limits', 'CHAT_LIMITS')]:
+              anchor = anchors.get(anchor_name, {})
+              actual = dicts[dict_name]
+              for tier in ['free', 'basic', 'pro', 'platinum']:
+                  a = anchor.get(tier, '?')
+                  b = actual.get(tier, '?')
+                  if a != b:
+                      ok = False
+                      print(f"  ❌ {anchor_name}[{tier}]: anchor={a} dict={b}")
+                  else:
+                      print(f"  ✅ {anchor_name}[{tier}]: {a}")
+              if set(anchor.keys()) != set(actual.keys()):
+                  ok = False
+                  print(f"  ❌ {anchor_name} tier 集合不一致: anchor={set(anchor.keys())} dict={set(actual.keys())}")
+
+          if not ok:
+              print("❌ SSOT-ANCHOR 與 quota dict 不一致")
+              sys.exit(1)
+          print("✅ SSOT-ANCHOR 與 MCP_LIMITS/CHAT_LIMITS dict 一致")
+          PYEOF
+
+      # ── Dependency install + full go-member CI ─────────────────────────
+      - name: Install dependencies
+        # ⚠️ 不要加 actions/cache npm：self-hosted 時代已量測 setup cache 比 install 慢 16 倍；
+        #    hosted runner 上 ~/.npm 不持久，npm ci 直接依 lockfile 安裝即可。
+        run: npm ci --prefer-offline --no-audit --fund=false
+
+      - name: Full CI (SSOT drift + typecheck + lint + test + build + smoke)
+        run: |
+          CI_START=$(date +%s)
+          make ci-full
+          CI_SECS=$(( $(date +%s) - CI_START ))
+          echo "::notice title=ci-full duration::${CI_SECS}s"

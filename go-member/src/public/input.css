@@ -1,0 +1,351 @@
+/* ==========================================================================
+   go-member Frontend — Tailwind v4 Source
+   設計風格與 atlas-index 入口頁保持一致:
+   - 深色海洋夜色(深藍黑底)
+   - 天青主色 (--primary)
+   - 燈塔金 (--gold)
+   - Noto Serif TC (display) + Noto Sans TC (body)
+   ========================================================================== */
+
+@import "tailwindcss";
+
+/* --------------------------------------------------------------------------
+   1. 設計代幣 (Design Tokens)
+   與 atlas-index 完全一致(用戶要求保持設計風格統一)
+   -------------------------------------------------------------------------- */
+:root {
+  --radius: 0.75rem;
+
+  /* 字體 */
+  --font-display: "Noto Serif TC", "Songti TC", serif;
+  --font-body: "Noto Sans TC", system-ui, sans-serif;
+
+  /* 基底 */
+  --background: oklch(15.87% 0.0091 264.3);
+  --foreground: oklch(96.53% 0.0069 247.9);
+  --surface: oklch(19.98% 0.0129 264.2);
+  --surface-raised: oklch(23.36% 0.0131 258.4);
+
+  /* shadcn 語義色 */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(26.81% 0.016 264.3);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(26.81% 0.016 264.3);
+  --muted-foreground: oklch(81.47% 0.0215 248.1);
+  --destructive: oklch(63.68% 0.2078 25.3);
+  --destructive-foreground: var(--foreground);
+  --input: oklch(100% 0 0 / 0.12);
+  --ring: oklch(77.17% 0.135 236.2 / 0.45);
+
+  /* 品牌色：天青（primary）+ 燈塔金（gold） */
+  --primary: oklch(77.17% 0.135 236.2);
+  --primary-foreground: var(--background);
+  --accent: var(--primary);
+  --accent-foreground: var(--background);
+  --gold: oklch(76.86% 0.1647 70.1);
+  --gold-soft: oklch(85% 0.12 80);
+
+  --border: oklch(28.3% 0.0187 258.4);
+
+  /* 漸層與陰影 */
+  --gradient-hero:
+    radial-gradient(900px 520px at 82% 12%, oklch(77.17% 0.135 236.2 / 0.1), transparent 70%),
+    linear-gradient(180deg, oklch(19.98% 0.0129 264.2) 0%, oklch(15.87% 0.0091 264.3) 100%);
+  --gradient-gold: linear-gradient(100deg, oklch(90% 0.09 220) 0%, oklch(77.17% 0.135 236.2) 50%, oklch(68% 0.13 245) 100%);
+  --gradient-rule: linear-gradient(90deg, transparent, oklch(77.17% 0.135 236.2 / 0.4), transparent);
+  --shadow-glow:
+    0 0 0 1px oklch(77.17% 0.135 236.2 / 0.22),
+    0 18px 60px -24px oklch(77.17% 0.135 236.2 / 0.35);
+  --shadow-panel: 0 24px 60px -32px oklch(0% 0 0 / 0.75);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+
+  --font-display: var(--font-display);
+  --shadow-glow: var(--shadow-glow);
+  --shadow-panel: var(--shadow-panel);
+  --radius-2xl: calc(var(--radius) + 8px);
+}
+
+/* --------------------------------------------------------------------------
+   2. Base 樣式
+   -------------------------------------------------------------------------- */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    padding: 0;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  /* 表單元素 reset */
+  input, textarea, select, button {
+    font-family: inherit;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 0.6;
+  }
+
+  /* 滾動條 */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-background);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-primary);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. 組件樣式(與 atlas-index 一致)
+   -------------------------------------------------------------------------- */
+@layer components {
+  /* 主按鈕:金色漸層 + glow shadow */
+  .btn-gold {
+    background-image: linear-gradient(100deg, var(--gold-soft) 0%, var(--gold) 55%, oklch(68% 0.15 62) 100%);
+    color: oklch(19% 0.02 70);
+    box-shadow:
+      0 0 0 1px var(--gold),
+      0 14px 44px -16px var(--gold),
+      0 0 60px -30px var(--gold-soft);
+    font-weight: 700;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .btn-gold:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow:
+      0 0 0 1px var(--gold),
+      0 18px 50px -14px var(--gold),
+      0 0 80px -20px var(--gold-soft);
+  }
+  .btn-gold:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* 次按鈕:透明 + 邊框 */
+  .btn-ghost-gold {
+    border: 1px solid var(--color-border);
+    color: var(--color-primary);
+    background-color: oklch(100% 0 0 / 0.03);
+    font-weight: 600;
+    transition: background-color 0.2s, transform 0.2s, border-color 0.2s;
+  }
+  .btn-ghost-gold:hover {
+    background-color: oklch(100% 0 0 / 0.06);
+    border-color: var(--color-primary);
+    transform: translateY(-1px);
+  }
+
+  /* 金色文字漸層 */
+  .text-gold-gradient {
+    background-image: var(--gradient-gold);
+    color: transparent;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  /* 表單輸入框 */
+  .input-base {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background-color: oklch(100% 0 0 / 0.04);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-foreground);
+    font-size: 0.95rem;
+    transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+    outline: none;
+  }
+  .input-base:hover {
+    border-color: oklch(77.17% 0.135 236.2 / 0.3);
+  }
+  .input-base:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px oklch(77.17% 0.135 236.2 / 0.15);
+    background-color: oklch(100% 0 0 / 0.06);
+  }
+  .input-base:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .input-base.is-error {
+    border-color: var(--color-destructive);
+    box-shadow: 0 0 0 3px oklch(63.68% 0.2078 25.3 / 0.15);
+  }
+
+  /* textarea 變體 */
+  textarea.input-base {
+    resize: vertical;
+    min-height: 96px;
+    line-height: 1.6;
+  }
+
+  /* 密碼強度條 */
+  .pw-strength {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-border);
+    overflow: hidden;
+    transition: background-color 0.2s;
+  }
+  .pw-strength__fill {
+    height: 100%;
+    width: 0%;
+    transition: width 0.3s ease, background-color 0.3s ease;
+  }
+  .pw-strength__fill.is-weak {
+    width: 33%;
+    background: var(--color-destructive);
+  }
+  .pw-strength__fill.is-medium {
+    width: 66%;
+    background: oklch(76.86% 0.1647 70.1);
+  }
+  .pw-strength__fill.is-strong {
+    width: 100%;
+    background: var(--color-primary);
+  }
+
+  /* 錯誤訊息 */
+  .form-error {
+    color: var(--color-destructive);
+    font-size: 0.8125rem;
+    margin-top: 0.375rem;
+    display: none;
+  }
+  .form-error.show {
+    display: block;
+  }
+
+  /* 卡片(申請表單容器) */
+  .glass-panel {
+    background-color: oklch(19.98% 0.0129 264.2 / 0.6);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* 焦點 ring(無障礙) */
+  .focus-ring:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Hero 光效(精簡版 — 沒有背景圖,但保留燈塔意象)
+   -------------------------------------------------------------------------- */
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(600px 400px at 75% 20%, oklch(77.17% 0.135 236.2 / 0.08), transparent 70%),
+    radial-gradient(500px 300px at 25% 80%, oklch(76.86% 0.1647 70.1 / 0.05), transparent 70%);
+}
+
+.hero-shade-radial {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    1000px 640px at 75% 25%,
+    transparent 0%,
+    color-mix(in oklab, var(--color-background) 14%, transparent) 32%,
+    color-mix(in oklab, var(--color-background) 42%, transparent) 64%,
+    var(--color-background) 100%
+  );
+  pointer-events: none;
+}
+
+/* 燈塔金線裝飾 */
+.lighthouse-rule {
+  height: 1px;
+  background: var(--gradient-rule);
+  margin: 1rem 0;
+}
+
+/* --------------------------------------------------------------------------
+   品牌 logo(public 頁頂部/hero 用;由 brand/active-logo API 覆寫 src)
+   -------------------------------------------------------------------------- */
+.brand-logo {
+  display: inline-block;
+  height: 40px;
+  width: auto;
+  max-width: 160px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+/* 登入/申請卡片中央的品牌 logo:比 nav 大,置中醒目 */
+.brand-logo.card-logo {
+  height: 72px;
+  max-width: 240px;
+}

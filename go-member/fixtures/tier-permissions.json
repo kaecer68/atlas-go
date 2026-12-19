@@ -1,0 +1,41 @@
+{
+  "tier_permissions": {
+    "free": [
+      "chat.group.read"
+    ],
+    "basic": [
+      "chat.group.ask",
+      "chat.group.read",
+      "tool.atlas.query"
+    ],
+    "pro": [
+      "chat.group.ask",
+      "chat.group.read",
+      "chat.vip.room",
+      "tool.atlas.query"
+    ],
+    "platinum": [
+      "chat.group.ask",
+      "chat.group.read",
+      "chat.vip.room",
+      "mcp.access",
+      "tool.atlas.query"
+    ]
+  },
+  "tier_rate_limit": {
+    "free": 0,
+    "basic": 10,
+    "pro": 60,
+    "platinum": 120
+  },
+  "permission_keys": [
+    "chat.group.ask",
+    "chat.group.read",
+    "chat.vip.room",
+    "mcp.access",
+    "tool.atlas.admin",
+    "tool.atlas.query"
+  ],
+  "version": "1.0",
+  "source": "hermes-authz/hermes_authz/permissions.py"
+}

@@ -69,6 +69,11 @@ shared_web/node_modules/
 # context by ~9 GB.
 services/
 
+# Monorepo sister subprojects (go-member / atlas-index) are separate
+# build/deploy units — exclude them from the atlas-go image context too.
+go-member/
+atlas-index/
+
 # CI/CD
 .github/
 .gitlab-ci.yml

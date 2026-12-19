@@ -34,7 +34,9 @@ import sys
 from typing import List, Tuple
 
 API_MARK = "api.typesafe.ai"
-SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build"}
+# Monorepo subprojects are separate units with their own CI/contracts
+# (go-member has its own jev-contract-check.py) — do not scan them from atlas.
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "go-member", "atlas-index"}
 # 契約文件與檢查器本身不呼叫 API；實驗文件含範例片段，不納入靜態檢查
 SKIP_FILES = {"jev-contract-check.py", "verify_semantic_find.py"}
 

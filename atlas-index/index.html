@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas-Go 智慧散戶台股觀測站</title>
+  <meta name="author" content="atlas-go">
+  <meta name="description" content="Hermes Agent、小龍蝦也能看懂：七維錢潮雷達 3+2+2、38 條資料通道、108+ 個引擎工具。股市如潮汐，看清錢潮的脈動，贏在早一步，告別韭菜收割機。AGPL-3.0 開源協議，免費試用中。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Atlas-Go 智慧散戶台股觀測站">
+  <meta property="og:description" content="Hermes Agent、小龍蝦也能看懂：七維錢潮雷達 3+2+2、38 條資料通道、108+ 個工具。股市如潮汐，看清錢潮的脈動，贏在早一步，告別韭菜收割機。AGPL-3.0 開源協議，免費試用中。">
+  <meta property="og:image" content="assets/img/hero-lighthouse-wide.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Atlas-Go 智慧散戶台股觀測站">
+  <meta name="twitter:description" content="Hermes Agent、小龍蝦也能看懂：七維錢潮雷達 3+2+2、38 條資料通道、108+ 個工具。股市如潮汐，看清錢潮的脈動，贏在早一步，告別韭菜收割機。AGPL-3.0 開源協議，免費試用中。">
+  <meta name="twitter:image" content="assets/img/hero-lighthouse-wide.jpg">
+  <link rel="preload" as="image" href="assets/img/hero-lighthouse-wide.jpg">
+  <link rel="preload" as="image" href="assets/img/openclaw-lobster.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="stylesheet" href="styles/styles.css?v=20260907a">
+  <!-- SEO: canonical + 結構化資料（Google 索引） -->
+  <link rel="canonical" href="https://atlas.goluck.uk/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://atlas.goluck.uk/#website",
+        "url": "https://atlas.goluck.uk/",
+        "name": "ATLAS-GO 台股觀測站",
+        "alternateName": "atlas-go",
+        "inLanguage": "zh-Hant",
+        "publisher": { "@id": "https://atlas.goluck.uk/#organization" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://atlas.goluck.uk/#organization",
+        "name": "ATLAS-GO",
+        "url": "https://atlas.goluck.uk/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://atlas.goluck.uk/assets/img/ATLAS-GO.png"
+        },
+        "sameAs": ["https://github.com/kaecer68/atlas-go"]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- ============================================================
+       Top Bar — 入口頁導覽列 (logo 最左 + login 最右)
+       樣式: styles/input.css 的 @utility topbar / topbar-logo / topbar-login
+       ============================================================ -->
+  <header class="topbar" role="banner">
+    <div class="topbar__inner mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+      <!-- 左側：Logo -->
+      <a href="#top" class="flex items-center gap-2 transition-opacity hover:opacity-85" aria-label="ATLAS-GO 台股觀測站 首頁">
+        <img src="assets/img/ATLAS-GO.png" alt="ATLAS-GO 台股觀測站" class="topbar-logo" width="907" height="789" decoding="async">
+        <span class="topbar-brand-text">ATLAS-GO</span>
+      </a>
+
+      <!-- 右側群組：menus + login (統一間距，靠右對齊) -->
+      <div class="topbar__actions">
+        <nav aria-label="主導覽列">
+          <ul class="topbar__menu-list">
+            <!-- Why Atlas -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-why-atlas" aria-expanded="false" aria-controls="menu-why-atlas">
+                <span>Why Atlas</span>
+              </button>
+            </li>
+            <!-- 會員方案 -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-pricing" aria-expanded="false" aria-controls="menu-pricing">
+                <span>會員方案</span>
+              </button>
+            </li>
+            <!-- 社群學習 -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-community" aria-expanded="false" aria-controls="menu-community">
+                <span>社群學習</span>
+              </button>
+            </li>
+            <!-- 問答提示 -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-faq" aria-expanded="false" aria-controls="menu-faq">
+                <span>問答提示</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        <!-- 登入 -->
+        <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar-login">
+          <svg class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          <span>Login</span>
+        </a>
+      </div>
+
+      <!-- 手機版：漢堡按鈕 -->
+      <button class="topbar__hamburger" aria-label="開啟主導覽" aria-expanded="false" aria-controls="topbar-mobile-menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- ============================================================
+         下拉選單面板 (mega menu) - 放在 topbar 內，桌面 hover/click 顯示
+         ============================================================ -->
+
+    <!-- Why Atlas 面板 -->
+    <div class="topbar__menu-panel" id="menu-why-atlas" role="region" aria-label="Why Atlas 介紹" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">Why Atlas-Go</p>
+          <h2 class="topbar__menu-title">AI 巨浪已來，您還在一個人游泳嗎？</h2>
+          <p class="topbar__menu-subtitle">ATLAS-GO 是 AI 時代的散戶方舟 — 您只要上船，航海羅盤與造船的事情我們已經幹完了！</p>
+        </div>
+        <div class="topbar__menu-grid">
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">通用 AI 就像沒韁繩的野馬</h3>
+            <p class="topbar__menu-card-desc">財經資訊日日新，AI 在茫茫的龐大歷史數據、沒有結構化的計算引擎、沒有金融專業的紀律 — AI 就是個隨時會迷失、迷路船長。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 7v6c0 5.5 3.8 10.7 8 12 4.2-1.3 8-6.5 8-12V7l-8-5z"></path><path d="M9 12l2 2 4-4"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">ATLAS-GO 把航海羅盤做好了</h3>
+            <p class="topbar__menu-card-desc">把金融工程運算打包成 MCP 服務，你可以理解成我們把航線給畫好了，ATLAS-GO 把關於台股的相關知識、數據、計算都打包成結構化知識寶庫，彙整超過 33+ 個 SK 知識庫 — AI 一接上就懂。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">ATLAS-GO 為您在茫茫股海導航</h3>
+            <p class="topbar__menu-card-desc">ATLAS-GO 不搶投顧老師的飯碗，ATLAS-GO 讓您不再亂買、亂跟。教您買的管道很多，但是什麼時候下車，ATLAS-GO 讓您更有數。</p>
+          </article>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 你的打賞是讓這艘船繼續航行的燃料</span>
+          <a href="#why-atlas" class="topbar__menu-cta-link">了解更多 →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 會員方案面板 -->
+    <div class="topbar__menu-panel" id="menu-pricing" role="region" aria-label="會員方案" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">會員方案</p>
+          <h2 class="topbar__menu-title">學習的階梯 — 從「不會用 AI」到「會用 AI」</h2>
+          <p class="topbar__menu-subtitle">不是「功能解鎖」，是陪你一步步學會用 AI 處理台股的旅程</p>
+        </div>
+        <div class="topbar__menu-pricing-grid">
+          <a href="#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">訪客</h3>
+            <p class="topbar__pricing-price">免費</p>
+            <p class="topbar__pricing-desc">路過看看 atlas 在做什麼</p>
+            <p class="topbar__pricing-hook">今日判讀 · 七維錢潮雷達 · 個股快查</p>
+          </a>
+          <a href="#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">一般觀眾</h3>
+            <p class="topbar__pricing-price">免費</p>
+            <p class="topbar__pricing-desc">加入社群，觀察學習</p>
+            <p class="topbar__pricing-hook">Discord/Telegram 官方社群（旁聽唯讀）</p>
+          </a>
+          <a href="#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">白銀</h3>
+            <p class="topbar__pricing-price">NT$ 300<span class="topbar__pricing-unit">/月</span></p>
+            <p class="topbar__pricing-desc">在社群裡開始問 AI</p>
+            <p class="topbar__pricing-hook">每日 50 次問答 · 進階策略</p>
+          </a>
+          <a href="#pricing-detail" class="topbar__pricing-card topbar__pricing-card--featured">
+            <span class="topbar__pricing-badge">⭐ 最受歡迎</span>
+            <h3 class="topbar__pricing-tier">黃金</h3>
+            <p class="topbar__pricing-price">NT$ 600<span class="topbar__pricing-unit">/月</span></p>
+            <p class="topbar__pricing-desc">獨立小房間，AI 只看你</p>
+            <p class="topbar__pricing-hook">獨立 VIP 房 · 每日 200 次 · 3 年回測</p>
+          </a>
+          <a href="#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">尊榮</h3>
+            <p class="topbar__pricing-price">NT$ 1,200<span class="topbar__pricing-unit">/月</span></p>
+            <p class="topbar__pricing-desc">自架你的 AI 助手</p>
+            <p class="topbar__pricing-hook">atlas-mcp 入門檔接入（200 查詢/日）· 進階/重量另購</p>
+          </a>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 註冊即享 7 天白銀體驗 · 年贊助享 10 個月費用</span>
+          <a href="#pricing-detail" class="topbar__menu-cta-link">了解更多 →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 社群學習面板 -->
+    <div class="topbar__menu-panel" id="menu-community" role="region" aria-label="社群學習" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">社群學習</p>
+          <h2 class="topbar__menu-title">從「看別人問」開始 — 一起學會用 AI</h2>
+          <p class="topbar__menu-subtitle">在 1 對 N 的群組裡，看高手怎麼問，學別人怎麼問，自己試著問</p>
+        </div>
+        <div class="topbar__menu-grid">
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">Discord 官方社群（主力）</h3>
+            <p class="topbar__menu-card-desc">Discord（主力）＋Telegram（次要）＋LINE@（客服）；免費旁聽唯讀；白銀以上可在群內 @atlas-bot 問 AI，每日 50 次額度，12+ 觸發模板自動通知。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">Telegram VIP 房（黃金/尊榮）</h3>
+            <p class="topbar__menu-card-desc">獨立聊天室、AI 只看你；尊榮可換 persona（語氣、知識深度可調），歷史永久保留。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">社群規範（簡要）</h3>
+            <p class="topbar__menu-card-desc">✅ 討論台股、大盤、法人動向 · ❌ 不報明牌、不保證獲利、不接券商下單 API · 違規三次永久停權。</p>
+          </article>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 加入社群是學會用 AI 的第一步</span>
+          <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar__menu-cta-link">免費註冊加入 →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 問答提示面板 -->
+    <div class="topbar__menu-panel" id="menu-faq" role="region" aria-label="問答提示" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">問答提示</p>
+          <h2 class="topbar__menu-title">新手最常問的事 — 5 分鐘看懂 atlas</h2>
+          <p class="topbar__menu-subtitle">不必會 AI、不必懂程式，從這裡開始</p>
+        </div>
+        <div class="topbar__menu-grid">
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">atlas 是什麼？</h3>
+            <p class="topbar__menu-card-desc">AI 時代台股投資的基礎建設 — 把通用 AI 變成真正懂台股的助手。你不必會 AI、不必懂程式，就能開始用。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">怎麼開始？</h3>
+            <p class="topbar__menu-card-desc">打開 atlas 觀測站看今日判讀 → 註冊拿 7 天白銀體驗 → 想升級隨時可以、想停止也隨時可以，沒有合約義務。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">機器人會推薦個股嗎？</h3>
+            <p class="topbar__menu-card-desc">❌ 不報明牌、不做投資建議、不接券商下單 API · ✅ 解讀新聞、教你學會用 AI · 想要明牌就自己架（核心開源）。</p>
+          </article>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 還有更多問題？</span>
+          <a href="faq.html" class="topbar__menu-cta-link">查看完整 FAQ →</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       手機版全螢幕選單 overlay
+       ============================================================ -->
+  <div class="topbar__mobile-menu" id="topbar-mobile-menu" hidden aria-label="行動版主導覽">
+    <div class="topbar__mobile-menu-header">
+      <span class="topbar__mobile-menu-title">主導覽</span>
+      <button class="topbar__mobile-close" aria-label="關閉選單">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <nav class="topbar__mobile-nav">
+      <a href="#why-atlas" class="topbar__mobile-link" data-mobile-link>Why Atlas</a>
+      <a href="#pricing-detail" class="topbar__mobile-link" data-mobile-link>會員方案</a>
+      <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar__mobile-link" data-mobile-link>社群學習</a>
+      <a href="#faq" class="topbar__mobile-link" data-mobile-link>問答提示</a>
+      <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar__mobile-link topbar__mobile-link--cta">Login</a>
+    </nav>
+  </div>
+
+<main class="min-h-screen overflow-hidden">
+  <div class="stage-spotlight" aria-hidden="true"></div>
+
+  <!-- ============================================================
+       §1 Hero — 燈塔海景 + 主標 + CTA
+       背景層結構（由底到頂）：
+         1. 燈塔海景圖
+         2. 燈光動畫層（.hero-light — 純 CSS/SVG 渲染的光束+霧氣+燈暈，screen 混合）
+         3. 光影遮罩層（styles/input.css → .hero-shade-*，以燈光為心的漸層暗化）
+       ============================================================ -->
+  <section class="relative isolate overflow-hidden">
+    <div aria-hidden="true" class="hero-media pointer-events-none absolute inset-0 -z-10">
+      <img src="assets/img/hero-lighthouse-wide.jpg" width="1920" height="768" alt="" class="h-full w-full object-cover object-[calc(70%_+_40px)_center]">
+      <div class="hero-light">
+        <div class="hero-beam">
+          <div class="hero-beam__layer hero-beam__ambient"></div>
+          <div class="hero-beam__layer hero-beam__main"></div>
+          <div class="hero-beam__layer hero-beam__shaft"></div>
+          <div class="hero-beam__layer hero-beam__core"></div>
+          <div class="hero-beam__haze"><div class="hero-beam__haze-tile"></div></div>
+          <div class="hero-beam__dither"></div>
+        </div>
+        <div class="hero-glow">
+          <div class="hero-glow__layer hero-glow__bloom"></div>
+          <div class="hero-glow__layer hero-glow__halo"></div>
+          <div class="hero-glow__layer hero-glow__mid"></div>
+          <div class="hero-glow__layer hero-glow__core"></div>
+          <div class="hero-glow__layer hero-glow__spark"></div>
+        </div>
+      </div>
+      <div class="hero-shade-radial"></div>
+      <div class="hero-shade-text"></div>
+      <div class="hero-shade-bottom"></div>
+    </div>
+    <div class="relative mx-auto max-w-6xl px-6 pt-20 pb-4 lg:pt-24 lg:pb-8">
+      <img src="assets/img/openclaw-lobster.webp" alt="OpenClaw 龍蝦吉祥物，指向上方" width="640" height="960" class="lobster-float pointer-events-none absolute right-8 bottom-6 -z-0 w-40 opacity-25 drop-shadow-[0_18px_40px_oklch(0_0_0/0.6)] sm:right-14 sm:w-56 sm:opacity-40 lg:right-28 lg:bottom-10 lg:w-80 lg:opacity-95">
+      <div class="relative max-w-2xl">
+
+        <p class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">AI 台股觀測站（內測中...）</p>
+        <h1 class="text-4xl leading-tight font-black sm:text-5xl lg:text-6xl">裝上 AI 的翅膀，<br><span class="text-gold-gradient">AI 台股觀測站</span></h1>
+        <h2 class="mt-6 text-lg leading-relaxed text-muted-foreground sm:text-xl">看清錢潮的動向漲跌，贏在早一步！<br>讓 AI 機器人幫你提前做功課，<strong class="font-bold text-foreground">來得及上車、來得及下車</strong>。<br><span class="text-sm">（用免費的 AI 的機器人為自己加持，若想 AI 更聰明，可選購「知識盔甲」</span></h2>
+        <ul class="mt-8 flex flex-wrap gap-2">
+          <li class="badge-trust"><span class="text-primary">✓</span>小白也能用的 AI 機器人</li>
+          <li class="badge-trust"><span class="text-primary">✓</span>38 條資料通道、108+ 個工具</li>
+          <li class="badge-trust"><span class="text-primary">✓</span>ATLAS-WIKI 知識盔甲(WIKI-PACKAGE)</li>
+          <li class="badge-trust"><span class="text-primary">✓</span>AGPL-3.0 全開源</li>
+        </ul>
+        <div class="mt-9 flex flex-wrap gap-4">
+          <a href="https://atlas.goluck.uk/client/home" class="btn-gold rounded-xl px-7 py-3.5 text-base">▶ 立即打開 AI 觀測站</a>
+          <a href="https://github.com/kaecer68/atlas-go" target="_blank" rel="noreferrer" class="btn-ghost-gold rounded-xl px-7 py-3.5 text-base">★ GitHub 開源專案</a>
+        </div>
+        <p class="mt-10 text-xs tracking-wide text-muted-foreground">暗夜中的燈塔＝帶你看清台股錢潮的方向 · 你需要的不是明牌，是要能看見資本潮汐來去的光！</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       §1.5 Why Atlas — 完整定位（Why Atlas mega menu 點「了解更多」的目標）
+       ============================================================ -->
+  <section id="why-atlas" class="border-y border-border/60 bg-card/40">
+    <div class="mx-auto max-w-6xl px-6 py-20">
+      <p class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase" data-reveal>§1. Why Atlas · 為什麼是 ATLAS-GO！</p>
+      <h2 data-reveal class="text-3xl font-bold sm:text-4xl">給散戶的一封信</h2>
+      <p data-reveal class="mt-4 max-w-3xl text-muted-foreground">ATLAS-GO 「不賣東西」，而是讓 AI 在從金融大海撈針的野馬，變成可駕馭的台股金融寶馬，ATLAS-GO 不是引導你做什麼，而是為你的 AI 提供一套完整的可駕馭基礎建設。我投入了數千個小時搭建這台座駕，3 分鐘讓你理解為什麼要做這件事，在已來的 AI 時代，有你一起會更好。</p>
+
+      <div class="mt-12 space-y-8">
+        <!-- 1. AI 巨浪 -->
+        <article data-reveal class="panel p-7">
+          <div class="flex items-start gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/30 text-primary">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold text-foreground">① AI 巨浪已經來了</h3>
+              <p class="mt-3 text-muted-foreground leading-relaxed">未來 3-5 年，所有投資機構 — 從大型法人、操盤室、家族辦公室，到中小型投顧 — 都會用 AI。這不是預測，是正在發生的事。</p>
+              <p class="mt-3 text-muted-foreground leading-relaxed">">散戶呢？還在用看盤軟體盯報價、跟新聞台解盤、上論壇找明牌。當機構用 AI 同時掃描幾百檔標的、跑完所有回測時，你還在一檔一檔的研究指標、看 K 線嗎？</p>
+              <p class="mt-4 text-foreground font-semibold leading-relaxed">不會用 AI 的散戶，未來不是「落後」，是被「帶有 AI 力量的資本」全面碾壓。</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- 2. 為什麼通用 AI 不夠 -->
+        <article data-reveal class="panel p-7">
+          <div class="flex items-start gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/30 text-primary">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path></svg>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold text-foreground">② 通用 AI 在台股會失控</h3>
+              <p class="mt-3 text-muted-foreground leading-relaxed">通用大模型（Claude、GPT、Gemini 等）雖然有金融知識，但它在台股領域 4 個關鍵限制：</p>
+              <ul class="mt-4 space-y-2 text-muted-foreground">
+                <li class="flex gap-2"><span class="text-primary shrink-0">▸</span><span><strong class="text-foreground">吃不消</strong> 那麼龐大的歷史數據（每天幾萬筆交易、幾十萬筆 Tick）</span></li>
+                <li class="flex gap-2"><span class="text-primary shrink-0">▸</span><span><strong class="text-foreground">不知道</strong> 該用什麼指標、跑什麼演算、怎麼解讀台股特有的籌碼</span></li>
+                <li class="flex gap-2"><span class="text-primary shrink-0">▸</span><span><strong class="text-foreground">找不到</strong> 結構化的台股資料來源（API 多半收費、格式不一）</span></li>
+                <li class="flex gap-2"><span class="text-primary shrink-0">▸</span><span><strong class="text-foreground">讀不完</strong> 每天幾千條財經新聞的脈絡與關聯</span></li>
+              </ul>
+              <p class="mt-4 text-foreground/80 leading-relaxed italic">結果：AI 回答「聽起來很厲害，但實際上不準、不穩定、不可靠」 — 這就是為什麼很多人試過用 AI  做投資，最後放棄了。</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- 3. atlas 做了什麼 -->
+        <article data-reveal class="panel p-7 border-gold/30">
+          <div class="flex items-start gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gold/10 border border-gold/30 text-gold">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 7v6c0 5.5 3.8 10.7 8 12 4.2-1.3 8-6.5 8-12V7l-8-5z"></path><path d="m9 12 2 2 4-4"></path></svg>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold text-gold">③ ATLAS-GO 把這龐大的基礎都打造起來了</h3>
+              <p class="mt-3 text-muted-foreground leading-relaxed">我花了數千小時打造的這套地基、這座駕，將可以讓你把 AI 牢牢駕馭，讓 AI 看台股從失控變成高級私人金融知識管家：</p>
+              <div class="mt-5 grid gap-4 sm:grid-cols-3">
+                <div class="rounded-xl border border-border/60 bg-background/40 p-4">
+                  <p class="text-2xl font-black text-primary">108+</p>
+                  <p class="mt-1 text-sm font-semibold text-foreground">atlas-mcp 工具</p>
+                  <p class="text-xs text-muted-foreground">把金融工程全部運算邏輯打包成 AI 可呼叫的 API</p>
+                </div>
+                <div class="rounded-xl border border-border/60 bg-background/40 p-4">
+                  <p class="text-2xl font-black text-primary">38+</p>
+                  <p class="mt-1 text-sm font-semibold text-foreground">資料通道</p>
+                  <p class="text-xs text-muted-foreground">每天抓資料、更新、彙整台股結構化資訊</p>
+                </div>
+                <div class="rounded-xl border border-border/60 bg-background/40 p-4">
+                  <p class="text-2xl font-black text-primary">33+</p>
+                  <p class="mt-1 text-sm font-semibold text-foreground">atlas-wiki 知識庫</p>
+                  <p class="text-xs text-muted-foreground">5 條鐵律 + 12 個觸發模板 — AI 的紀律</p>
+                </div>
+              </div>
+              <p class="mt-4 text-foreground/90 leading-relaxed"><strong>通用 AI + ATLAS-GO = 一個真正懂台股且為散戶打造的 AI 教練。</strong></p>
+            </div>
+          </div>
+        </article>
+
+        <!-- 4. atlas 不是產品，是基礎建設 -->
+        <article data-reveal class="panel p-7">
+          <div class="flex items-start gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/30 text-primary">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold text-foreground">④ ATLAS-GO 不是產品，是為 AI 提供運算的基礎建設</h3>
+              <p class="mt-3 text-muted-foreground leading-relaxed">ATLAS-GO 不會賣您「投資建議」」 — 但是會教您怎麼看懂其中的門道。<br>ATLAS-GO 不會賣您「明牌」 — 但是會教您破解錢潮與趨勢的密碼。<br>ATLAS-GO 不會賣您「下單系統」 — 但是會教您用好券商提供的下單系統。</p>
+              <p class="mt-4 text-foreground leading-relaxed">我們賣的是 <strong class="text-gold">基礎建設</strong> — 一個讓 AI 在台股領域可以「開外掛」的引擎。</p>
+              <p class="mt-4 text-foreground/90 leading-relaxed">您不用擔心黑箱，ATLAS-GO 以（AGPL-3.0）開源的方式共享 — 您可以自己下載架設，也可以共享我們的基礎算力資源，而不用自己投入主機、頻寬、AI 算力、每天更新、每天維護等資源。</p>
+              <p class="mt-3 text-gold font-semibold leading-relaxed">為了更好的繼續，您的打賞，是讓這個 AI 基礎建設能繼續運作的燃料。</p>
+            </div>
+          </div>
+        </article>
+        <!-- 5. 給散戶的話 -->
+        <article data-reveal class="panel p-7 border-gold/40 bg-gold/5">
+          <div class="flex items-start gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gold/10 border border-gold/30 text-gold">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h3 class="text-xl font-bold text-gold">⑤ 一定要弄懂 AI、用好 AI</h3>
+          <p class="mt-3 text-foreground/90 leading-relaxed">AI 巨浪已來。不管您懂不懂 AI，先上船，懂得怎麼跟 AI 聊天就能走出一片天。</p>
+          <p class="mt-3 text-muted-foreground leading-relaxed">ATLAS-GO 不是保證你賺錢 — 而是教你贏在早一步。<br>ATLAS-GO 不會保證 AI 一定對 — 而是讓 AI 能讓你駕馭，讓你可以避坑、讓您知道什麼時候可以下車。</p>
+          <p class="mt-4 text-foreground leading-relaxed font-semibold">ATLAS-GO 能保證的是：當您登上了 ATLAS-GO 這艘船，您擁有強大 AI 的算力後盾，在與資本的博弈中，您不再是孤獨的一個人。</p>
+          <p class="mt-3 text-muted-foreground leading-relaxed">數千個小時打造的大數據引擎在為您預備。<br>成為 AI 高手，從註冊開始，加入會員，您就可以在社群裡與更多友人共享知識。<br>ATLAS-GO 會您你從「不知道問什麼」進階到「自己需要什麼」，從「精準問」、然後到「自己掌控」的 AI 私人教練 7-24 隨叫隨到。</p>
+          <p class="mt-5 text-gold font-bold text-lg leading-relaxed">💛 感謝你的支持。讓我們一起在 AI 巨浪中，站穩腳步。</p>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="mt-10 text-center">
+        <p class="text-sm text-muted-foreground">完整定位文件：<a href="/Users/kaecer/workspace/atlas-index/docs/business/positioning.md" class="text-gold hover:underline">positioning.md</a> · 服務總覽：<a href="/Users/kaecer/workspace/atlas-index/docs/business/service-overview.md" class="text-gold hover:underline">service-overview.md</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       §2 為什麼 — 三個必須深入了解的理由
+       ============================================================ -->
+  <section id="why" class="mx-auto max-w-6xl px-6 pt-6 pb-20">
+    <p class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase" data-reveal>§2 為什麼</p>
+    <h2 data-reveal class="text-3xl font-bold sm:text-4xl">三個必須深入了解的理由</h2>
+    <p data-reveal class="mt-4 max-w-3xl text-muted-foreground">為什麼散戶被當韭菜、為什麼 ATLAS-GO 跟看盤軟體不同、為什麼你不用學 AI 也能用 — 這三件事講清楚，後面都只是細節。</p>
+    <div class="mt-10 grid gap-6 lg:grid-cols-3">
+      <article data-reveal class="panel flex flex-col gap-4 p-7">
+        <div class="flex items-center gap-3">
+          <span class="num-badge">①</span>
+          <h3 class="text-lg leading-snug font-bold">法人有 7 個維度的錢潮，你只看到 1 個</h3>
+        </div>
+        <div class="rule-gold"></div>
+        <p class="text-sm text-muted-foreground"><span class="font-semibold text-foreground">散戶現況：</span>新聞只會說「今天外資買超 100 億」一個數字。</p>
+        <p class="text-sm leading-relaxed text-muted-foreground"><span class="font-semibold text-primary">ATLAS-GO 解方：</span>七維錢潮雷達 3+2+2，把影響台股的資金分成 7 個資金維度：台股錢潮推估判斷、宏觀因子跟隨，領先訊號 2 維（外資期貨未平倉／TSM ADR）。</p>
+        <blockquote class="mt-auto border-l-2 border-primary/60 pl-4 text-sm leading-relaxed text-foreground/90">教你看懂劇本：「法人看多，但力道被散戶追高稀釋，加上美股壓力，明日漲幅可能有限。」</blockquote>
+      </article>
+      <article data-reveal class="panel flex flex-col gap-4 p-7">
+        <div class="flex items-center gap-3">
+          <span class="num-badge">②</span>
+          <h3 class="text-lg leading-snug font-bold">T+0 跟單是幻想，T+1 提前做功課才是真的</h3>
+        </div>
+        <div class="rule-gold"></div>
+        <p class="text-sm text-muted-foreground"><span class="font-semibold text-foreground">散戶現況：</span>會買不會賣？追高踩到地雷？買對了還沒有用，還沒有來得及下車就嘎了？」</p>
+        <p class="text-sm leading-relaxed text-muted-foreground"><span class="font-semibold text-primary">ATLAS-GO 解方：</span>透過領先訊號（外資期貨未平倉、TSM ADR、美股前一交易日）推估隔天法人可能的動向。你看到訊號時是當天收盤後準備功課、隔天開盤前做決策。</p>
+        <blockquote class="mt-auto border-l-2 border-primary/60 pl-4 text-sm leading-relaxed text-foreground/90">這是 T+1 行動，不是 T+0 跟單。</blockquote>
+      </article>
+      <article data-reveal class="panel flex flex-col gap-4 p-7">
+        <div class="flex items-center gap-3">
+          <span class="num-badge">③</span>
+          <h3 class="text-lg leading-snug font-bold">知識盔甲為你的 AI 機器人裝上輪子，讓機器人插上翅膀！</h3>
+        </div>
+        <div class="rule-gold"></div>
+        <p class="text-sm text-muted-foreground"><span class="font-semibold text-foreground">散戶現況：</span>看到「AI 工具」「機器人助手」就覺得自己學不來。</p>
+        <p class="text-sm leading-relaxed text-muted-foreground"><span class="font-semibold text-primary">ATLAS-GO 解方：</span>為 AI 機器人裝上「知識盔甲」，33+ 頁的 SK 金融知識寶典 + 5 條台股鐵律 + 12 個自動觸發模板。每 5 分鐘自動掃一次，命中就 Line/Telegram 通知你。</p>
+        <blockquote class="mt-auto border-l-2 border-primary/60 pl-4 text-sm leading-relaxed text-foreground/90">你不用學 AI、不用懂程式，「知識盔甲」成為你私人機器人的鐵桿保鑣。</blockquote>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       §3 特色 — 7 個不一樣的地方
+       ============================================================ -->
+  <section class="border-y border-border/60 bg-card/40">
+    <div class="mx-auto max-w-6xl px-6 py-20">
+      <p data-reveal class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">§3 特色</p>
+      <h2 data-reveal class="text-3xl font-bold sm:text-4xl">7 個不一樣的地方</h2>
+      <p data-reveal class="mt-4 max-w-3xl text-muted-foreground">這 7 個特色是 atlas 與一般看盤軟體的具體差異點，每個都對應一個散戶痛點。</p>
+      <ul class="mt-10 grid gap-4 md:grid-cols-2">
+        <li data-reveal class="panel flex items-start gap-4 p-5 transition-transform hover:-translate-y-0.5"><span class="num-badge">1</span><div><p class="font-bold">七維錢潮雷達 3+2+2</p><p class="mt-1 text-sm text-muted-foreground">對應痛點：不只看到「外資」一個數字</p></div></li>
+        <li data-reveal class="panel flex items-start gap-4 p-5 transition-transform hover:-translate-y-0.5"><span class="num-badge">2</span><div><p class="font-bold">38 條資料通道 + 108+ 個工具</p><p class="mt-1 text-sm text-muted-foreground">對應痛點：一頁看完，不用裝 5 個 APP</p></div></li>
+        <li data-reveal class="panel flex items-start gap-4 p-5 transition-transform hover:-translate-y-0.5"><span class="num-badge">3</span><div><p class="font-bold">atlas-wiki 知識盔甲（33 SK + 5 鐵律 + 12 自動觸發）</p><p class="mt-1 text-sm text-muted-foreground">對應痛點：你不知道的眉角，已經有人幫你整理好</p></div></li>
+        <li data-reveal class="panel flex items-start gap-4 p-5 transition-transform hover:-translate-y-0.5"><span class="num-badge">4</span><div><p class="font-bold">T+1 提前判斷（領先訊號）</p><p class="mt-1 text-sm text-muted-foreground">對應痛點：不用等盤後才看到法人買超</p></div></li>
+        <li data-reveal class="panel flex items-start gap-4 p-5 transition-transform hover:-translate-y-0.5"><span class="num-badge">5</span><div><p class="font-bold">17 種統計 gate 驗證策略</p><p class="mt-1 text-sm text-muted-foreground">對應痛點：策略不是寫死的，每個都經過歷史回測</p></div></li>
+        <li data-reveal class="panel flex items-start gap-4 p-5 transition-transform hover:-translate-y-0.5"><span class="num-badge">6</span><div><p class="font-bold">AGPL-3.0 全開源 + 可自架</p><p class="mt-1 text-sm text-muted-foreground">對應痛點：不會被黑盒子框住，可審計原始碼</p></div></li>
+        <li data-reveal class="panel flex items-start gap-4 p-5 transition-transform hover:-translate-y-0.5"><span class="num-badge">7</span><div><p class="font-bold">8 個 Use Case 一頁看完</p><p class="mt-1 text-sm text-muted-foreground">對應痛點：個股／大盤／策略／持倉／報稅，不用切換頁面</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       §3.5 AI 機器人下載 — OpenClaw / Hermes Agent / AionClaw
+       （品牌色樣式在 styles/input.css 的 #ai-downloads 區段管理）
+       ============================================================ -->
+  <section class="border-y border-gold/20 bg-card/40" id="ai-downloads">
+    <div class="mx-auto max-w-6xl px-6 py-20">
+      <p data-reveal class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">§3.5 隨你喜好選擇自己的 AI 機器人</p>
+      <h2 data-reveal class="text-4xl font-bold sm:text-5xl">讓小龍蝦也懂賺錢</h2>
+      <p data-reveal class="mt-4 max-w-3xl text-muted-foreground">ATLAS-GO 是 AI 機器人觀測台股的火眼金睛、ATLAS-WIKI 是 AI 機器人的知識盔甲。ATLAS-GO 為您的機器人接上九陽神功，如虎裝上翅膀、戴上盔甲 — 歷時八個月打造的 ATLAS-GO 讓你的機器人不再盲目服務。<br><span class="text-primary">AI 機器人隨您選，我們可以為您安裝、代為您馴化 AI 機器人，讓您的機器人更懂您的需要。</span></p>
+      <div class="mt-10 grid gap-6 lg:grid-cols-3">
+        <article data-reveal class="panel flex flex-col gap-4 p-7">
+          <div class="flex items-center gap-3">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/30 text-primary">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l4 4 4-4"></path><path d="M12 7v10"></path><path d="M8 21l4-4 4 4"></path></svg>
+            </div>
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-primary/70">Open Source · MIT</span>
+              <h3 class="text-xl font-bold mt-1">OpenClaw</h3>
+            </div>
+          </div>
+          <p class="text-muted-foreground">可以利用 Codex / OpenClaw / Hermes Agent 等主流 AI 機器人智能體隨選，一句話接入 ATLAS-GO 的 108+ 個工具快速接入，快速打造專屬的 AI 超級私人團隊。</p>
+          <a href="https://openclaw.ai/" target="_blank" rel="noopener" class="mt-auto inline-flex items-center gap-2 text-primary font-medium hover:text-primary/80 transition-colors">
+            OpenClaw 下載 / GitHub <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>
+          </a>
+        </article>
+        <article data-reveal class="panel flex flex-col gap-4 p-7">
+          <div class="flex items-center gap-3">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-gold/10 border border-gold/30 text-gold">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"></path></svg>
+            </div>
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-primary/70">Hermes Dispatch · 雲端服務 24/7</span>
+              <h3 class="text-xl font-bold mt-1">Hermes Agent</h3>
+            </div>
+          </div>
+          <p class="text-muted-foreground">後台 Daemon 風格 — 雲端服務 24/7 跑，自動整理每日晨報、監視黑天鵝事件、推送 Line/Telegram 通知；不必開瀏覽器也能收到觀測結果。</p>
+          <a href="https://github.com/nousresearch/hermes-agent" target="_blank" rel="noopener" class="mt-auto inline-flex items-center gap-2 text-gold font-medium hover:text-gold/80 transition-colors">
+            Hermes 下載 / GitHub <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>
+          </a>
+        </article>
+        <article data-reveal class="panel flex flex-col gap-4 p-7">
+          <div class="flex items-center gap-3">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/30 text-primary">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 3 10 2-5h7"></path><path d="M12 3l4 4-4 4"></path></svg>
+            </div>
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-primary/70">AionClaw · 超長記憶能力</span>
+              <h3 class="text-xl font-bold mt-1">AionClaw</h3>
+            </div>
+          </div>
+          <p class="text-muted-foreground">長記憶型代理 — 把你連續幾週問過的問題、追蹤過的個股、回測過的策略全部記住；下次回到同一台機器，對話與資料流無縫接軌。</p>
+          <a href="https://www.aionclaw.ai/" target="_blank" rel="noopener" class="mt-auto inline-flex items-center gap-2 text-primary font-medium hover:text-primary/80 transition-colors">
+            AionClaw 下載 / GitHub <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>
+          </a>
+        </article>
+      </div>
+      <p class="mt-8 text-center text-xs text-muted-foreground">✦ - 開源引擎 — 社群維護 - 免除黑箱 - 二次改造 - 合作共贏 - ✦</p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       §4 常見疑問 — FAQ accordion
+       ============================================================ -->
+  <section id="faq" class="mx-auto max-w-6xl px-6 py-20">
+    <p data-reveal class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase">§4 常見疑問</p>
+    <h2 data-reveal class="text-3xl font-bold sm:text-4xl">常見的用戶關心議題</h2>
+    <p data-reveal class="mt-4 text-muted-foreground">面對 AI 浪潮、面對資本巨鰐，散戶往往是最無助、最被動的台股弱勢居民，為散戶打造知識的防備武裝，避免淪為資本收割的韭菜。</p>
+    <div class="mt-10 space-y-3">
+      <details data-reveal class="panel group p-6">
+        <summary class="flex cursor-pointer list-none items-start gap-3 font-bold"><span class="text-primary">01</span><span class="flex-1">我不懂 AI 也能用 ATLAS-GO 嗎？</span><span class="text-primary transition-transform group-open:rotate-45">＋</span></summary>
+        <p class="mt-4 pl-8 text-sm leading-relaxed text-muted-foreground">可以。打開「ATLAS-GO 散戶台股觀測站」網頁就已經開始用上 AI 了。看不懂專業的金融數據、台股指標沒有關係，選配自己喜歡的 AI 機器人，免費就能開始，“對話”就能萬事通！聊天就可以解決問題的貼心解決方案。</p>
+      </details>
+      <details data-reveal class="panel group p-6">
+        <summary class="flex cursor-pointer list-none items-start gap-3 font-bold"><span class="text-primary">02</span><span class="flex-1">ATLAS-GO 與其他金融公司的技術平台、量化工具一樣嗎？</span><span class="text-primary transition-transform group-open:rotate-45">＋</span></summary>
+        <p class="mt-4 pl-8 text-sm leading-relaxed text-muted-foreground">不一樣，ATLAS-GO 並不會取代現有的各種金融公司的金融工具，ATLAS-GO 內部雖然引用多種金融工具與技術運算，但是 ATLAS-GO 的核心是在宏觀數據中掌握錢潮流動的先機，ATLAS-GO 不會幫你下單或報明牌。ATLAS-GO 的功能是用 AI 超過人腦的強大市場資訊收集能力與多種事件錯綜複雜的邏輯關係來輔助散戶做不大的事情，選股、進出場的決定權都在您自己的手上。教你選股的市場資訊、與技術工具已經太多，散戶最大的痛點並不是在多頭的時候賺不到錢，而是該下車的時候完全沒有預警。在股市，不虧錢，已經是賺錢了，先求不敗與保本才是正宗。贏在早一步！</p>
+      </details>
+      <details data-reveal class="panel group p-6">
+        <summary class="flex cursor-pointer list-none items-start gap-3 font-bold"><span class="text-primary">03</span><span class="flex-1">法人資料 T+0 才出，怎麼提前判斷？</span><span class="text-primary transition-transform group-open:rotate-45">＋</span></summary>
+        <p class="mt-4 pl-8 text-sm leading-relaxed text-muted-foreground">馴化自己的 AI 機器人教您怎麼解讀領先訊號（外資期貨、TSM ADR、美股）做 T+1 行動（前一天做功課、隔天決策）。不是 T+0 跟單幻想，而是更全面的掌握信息。</p>
+      </details>
+      <details data-reveal class="panel group p-6">
+        <summary class="flex cursor-pointer list-none items-start gap-3 font-bold"><span class="text-primary">04</span><span class="flex-1">atlas 開源嗎？要付費嗎？</span><span class="text-primary transition-transform group-open:rotate-45">＋</span></summary>
+        <p class="mt-4 pl-8 text-sm leading-relaxed text-muted-foreground">AGPL-3.0 全開源（程式碼可看、可自架）。目前是免費試用期，ATLAS-GO 是共用的數據引擎，散戶不用自己花時間與力氣再重複造輪子，您要做的，就是訓練好自己的機器人！這種組合沒有天花板，能力完全在於您怎麼馴化您的私人機器人。還沒有準備好自己養小龍蝦（AI 機器人）的也沒有關係，可以先從我們提供的機器人聊天群組開始。只要會聊天，您就已經開始搭上 AI 浪潮的火箭了。準備上車了嗎？</p>
+      </details>
+      <details data-reveal class="panel group p-6">
+        <summary class="flex cursor-pointer list-none items-start gap-3 font-bold"><span class="text-primary">05</span><span class="flex-1">七維錢潮雷達 3+2+2 是什麼？</span><span class="text-primary transition-transform group-open:rotate-45">＋</span></summary>
+        <p class="mt-4 pl-8 text-sm leading-relaxed text-muted-foreground">把資金分成 3 官方法人 + 2 行為代理 + 2 領先訊號，共 7 個維度。不是只看「外資買超」一個數字，加上宏觀因子、產業熱力圖，您將不會困惑在茫茫的數據大海之中，您看到將是資本大鱷在遨遊的資本劇本。</p>
+      </details>
+      <details data-reveal class="panel group p-6">
+        <summary class="flex cursor-pointer list-none items-start gap-3 font-bold"><span class="text-primary">06</span><span class="flex-1">「知識盔甲」（ATLAS-WIKI PACKAGE） 是什麼？跟 ATLAS-GO 差在哪？</span><span class="text-primary transition-transform group-open:rotate-45">＋</span></summary>
+        <p class="mt-4 pl-8 text-sm leading-relaxed text-muted-foreground">ATLAS-GO 是 AI 機器人的火眼金睛、股市大海的瞭望台（AI 台股散戶觀測系統，AGPL-3.0），ATLAS-WIKI 是盔甲（知識方法論，選購模組，33 SK + 5 鐵律 + 12 自動觸發）。兩個一起用 = 散戶的看得到 + 守得住。</p>
+      </details>
+      <details data-reveal class="panel group p-6">
+        <summary class="flex cursor-pointer list-none items-start gap-3 font-bold"><span class="text-primary">07</span><span class="flex-1">ATLAS-GO 適合什麼樣的人？不適合什麼樣的人？</span><span class="text-primary transition-transform group-open:rotate-45">＋</span></summary>
+        <p class="mt-4 pl-8 text-sm leading-relaxed text-muted-foreground">適合：想提前看到法人動向的散戶；想避開被當韭菜的人。不適合：只想找人給明牌的人；期待 T+0 跟單的當沖族；追求高頻量化的法人操盤手。</p>
+      </details>
+    </div>
+    <p data-reveal class="mt-8 text-sm text-muted-foreground">💛 還有更多問題？<a href="faq.html" class="text-primary hover:underline">看完整 FAQ 專頁（10 題）→</a></p>
+  </section>
+
+  <!-- ============================================================
+       §4.5 完整方案 — 公開透明，無需登入即可查看
+       ============================================================ -->
+  <section id="pricing-detail" class="border-y border-border/60 bg-card/40">
+    <div class="mx-auto max-w-6xl px-6 py-20">
+      <p class="mb-3 font-mono text-xs tracking-[0.28em] text-primary/80 uppercase" data-reveal>§4.5 完整方案</p>
+      <h2 data-reveal class="text-3xl font-bold sm:text-4xl">五個學習階梯，公開透明</h2>
+      <p data-reveal class="mt-4 max-w-3xl text-muted-foreground">atlas 不是「功能解鎖」，是學習的階梯 — 讓散戶從「不會用 AI」一步步變成「會用 AI」。每個方案都列出建議金額與完整權益，不需登入即可查看。</p>
+
+      <div class="mt-12 grid gap-6 lg:grid-cols-3 md:grid-cols-2">
+        <article data-reveal class="panel flex flex-col gap-3 p-6">
+          <div class="flex items-baseline justify-between">
+            <h3 class="text-lg font-bold">訪客</h3>
+            <span class="text-2xl font-black text-gold-gradient">免費</span>
+          </div>
+          <p class="text-sm font-semibold text-foreground">路過看看 atlas 在做什麼</p>
+          <ul class="mt-2 space-y-2 text-sm text-muted-foreground">
+            <li>✅ 今日判讀、七維錢潮雷達、個股快查</li>
+            <li>✅ 公開策略預覽前 3 條</li>
+            <li class="text-foreground/50">❌ 不能加入社群、不能問 AI</li>
+          </ul>
+        
+          <!-- 2026-09-07: 訪客免帳號即可瀏覽公開內容,不需任何按鈕 -->
+        </article>
+
+        <article data-reveal class="panel flex flex-col gap-3 p-6">
+          <div class="flex items-baseline justify-between">
+            <h3 class="text-lg font-bold">一般觀眾</h3>
+            <span class="text-2xl font-black text-gold-gradient">免費</span>
+          </div>
+          <p class="text-sm font-semibold text-foreground">加入社群，觀察學習</p>
+          <ul class="mt-2 space-y-2 text-sm text-muted-foreground">
+            <li>✅ 加入 Discord/Telegram 官方社群（旁聽唯讀）</li>
+            <li>✅ 可閱讀所有社群內容</li>
+            <li>✅ 1 個模擬倉、上限 10 檔</li>
+            <li class="text-foreground/50">❌ 不能在社群問 AI</li>
+          </ul>
+        
+          <!-- 2026-09-07: 一般會員免費,按鈕是「註冊加入」(註冊≠訂閱) — 藍色漸層,進入註冊頁 -->
+          <a href="https://member.goluck.uk/apply" class="btn-blue w-full rounded-xl px-5 py-3.5 text-sm mt-auto">註冊加入</a>
+        </article>
+
+        <article data-reveal class="panel flex flex-col gap-3 p-6">
+          <div class="flex items-baseline justify-between">
+            <h3 class="text-lg font-bold text-gold">白銀</h3>
+            <span class="text-2xl font-black text-gold-gradient">NT$ 300<span class="text-sm font-medium text-muted-foreground"> /月</span></span>
+          </div>
+          <p class="text-sm font-semibold text-foreground">在社群裡開始問 AI</p>
+          <ul class="mt-2 space-y-2 text-sm text-muted-foreground">
+            <li>✅ 社群內 @atlas-bot 問 AI</li>
+            <li>✅ 每日 50 次問答額度</li>
+            <li>✅ 進階策略、3 個模擬倉</li>
+            <li>✅ 1 年歷史回測深度</li>
+          </ul>
+        
+          <a href="https://member.goluck.uk/checkout?tier=basic&cycle=quarterly" class="btn-gold w-full rounded-xl px-5 py-3.5 text-sm mt-auto">立即訂閱</a>
+        </article>
+
+        <article data-reveal class="panel relative flex flex-col gap-3 p-6 lg:col-span-2 md:col-span-2 border-gold/40 bg-gold/5 shadow-lg shadow-gold/10">
+          <span class="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-gold px-3 py-0.5 text-xs font-bold text-primary-foreground">⭐ 最受歡迎</span>
+          <div class="flex items-baseline justify-between">
+            <h3 class="text-lg font-bold text-gold">黃金</h3>
+            <span class="text-2xl font-black text-gold-gradient">NT$ 600<span class="text-sm font-medium text-muted-foreground"> /月</span></span>
+          </div>
+          <p class="text-sm font-semibold text-foreground">獨立小房間，AI 只看你</p>
+          <ul class="mt-2 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+            <li>✅ 獨立 VIP 聊天室（與他人隔離）</li>
+            <li>✅ 每日 200 次問答額度</li>
+            <li>✅ 10 個模擬倉、上限 100 檔</li>
+            <li>✅ 3 年歷史回測深度</li>
+            <li>✅ 聊天室歷史保留 90 天</li>
+            <li>✅ Telegram 自動通知</li>
+          </ul>
+        
+          <a href="https://member.goluck.uk/checkout?tier=pro&cycle=quarterly" class="btn-gold w-full rounded-xl px-5 py-3.5 text-sm mt-auto">立即訂閱</a>
+        </article>
+
+        <article data-reveal class="panel flex flex-col gap-3 p-6">
+          <div class="flex items-baseline justify-between">
+            <h3 class="text-lg font-bold">尊榮</h3>
+            <span class="text-2xl font-black text-gold-gradient">NT$ 1,200<span class="text-sm font-medium text-muted-foreground"> /月</span></span>
+          </div>
+          <p class="text-sm font-semibold text-foreground">自架你的 AI 助手</p>
+          <ul class="mt-2 space-y-2 text-sm text-muted-foreground">
+            <li>✅ atlas-mcp 入門檔接入（200 查詢/日）</li>
+            <li>✅ 自架 bot 透過 atlas-mcp 入門檔接入</li>
+            <li>✅ 可換 persona 機器人</li>
+            <li>✅ 聊天室歷史永久保留</li>
+            <li>✅ 可邀請 5 位同 tier 朋友</li>
+          </ul>
+        
+          <a href="https://member.goluck.uk/checkout?tier=platinum&cycle=quarterly" class="btn-gold w-full rounded-xl px-5 py-3.5 text-sm mt-auto">立即訂閱</a>
+        </article>
+      </div>
+
+      <div data-reveal class="mt-12">
+        <h3 class="text-lg font-bold">ATLAS-MCP 接入分級價位（自架 bot 接入）</h3>
+        <p class="mt-1 text-sm text-muted-foreground">尊榮網頁會員（NT$1,200/月）已含 MCP <strong>入門檔</strong>；進階 / 重量為另購加價，避免「NT$1,200 = 無限」的誤解。</p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-3">
+          <div class="panel flex flex-col gap-2 p-5">
+            <span class="text-sm font-bold text-foreground">入門</span>
+            <p class="text-2xl font-black text-gold-gradient">NT$ 1,200<span class="text-sm font-medium text-muted-foreground"> /月</span></p>
+            <ul class="mt-1 space-y-1 text-sm text-muted-foreground">
+              <li>✅ 200 查詢/日</li>
+              <li>✅ LLM 30 次/日</li>
+              <li>✅ 尊榮網頁會員已含</li>
+            </ul>
+          </div>
+          <div class="panel flex flex-col gap-2 p-5">
+            <span class="text-sm font-bold text-foreground">進階</span>
+            <p class="text-2xl font-black text-gold-gradient">NT$ 3,000<span class="text-sm font-medium text-muted-foreground"> /月</span></p>
+            <ul class="mt-1 space-y-1 text-sm text-muted-foreground">
+              <li>✅ 1,000 查詢/日</li>
+              <li>✅ LLM 100 次/日</li>
+            </ul>
+          </div>
+          <div class="panel flex flex-col gap-2 p-5">
+            <span class="text-sm font-bold text-foreground">重量</span>
+            <p class="text-2xl font-black text-gold-gradient">NT$ 4,500<span class="text-sm font-medium text-muted-foreground"> /月</span></p>
+            <ul class="mt-1 space-y-1 text-sm text-muted-foreground">
+              <li>✅ 查詢無限</li>
+              <li>✅ LLM 自備 key</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div data-reveal class="mt-12 text-center">
+        <p class="text-sm text-muted-foreground">💛 註冊即享 <strong class="text-foreground">7 天白銀體驗</strong> · 年贊助享 <strong class="text-foreground">10 個月費用</strong> · 不需合約，隨時可停</p>
+        <p class="mt-3 text-xs text-muted-foreground/70">付款方式：銀行轉帳 / LINE Pay / 街口支付</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       §5 行動呼籲 — 結語引言 + 三種身份的 CTA
+       ============================================================ -->
+  <section class="hero-bg border-t border-border/60">
+    <div class="mx-auto max-w-5xl px-6 py-24 text-center">
+      <blockquote data-reveal class="font-display text-2xl leading-relaxed font-bold sm:text-2xl">您不用是 AI 高手也能用好 ATLAS-GO。<br>看懂錢潮的動向，讓 AI 教您學會“贏在早一步！”看懂法人在買什麼，讓 AI 為您做好功課，遠遠躲避金融巨鱷懂狙擊，早早避開被當韭菜的命運。<br><span class="text-gold-gradient">你的 AI 觀測站，現在就打開。</span></blockquote>
+      <div data-reveal class="mt-12 grid gap-4 sm:grid-cols-3">
+        <div class="flex flex-col items-center gap-3">
+          <span class="text-xs tracking-widest text-muted-foreground">一般散戶</span>
+          <a href="https://atlas.goluck.uk/client/home" target="_blank" rel="noreferrer" class="btn-gold w-full rounded-xl px-5 py-3.5 text-sm">▶ 立即打開台股 AI 觀測站</a>
+        </div>
+        <div class="flex flex-col items-center gap-3">
+          <span class="text-xs tracking-widest text-muted-foreground">會用 AI 的朋友</span>
+          <a href="https://github.com/kaecer68/atlas-go/blob/main/cmd/atlas-mcp/README.md" target="_blank" rel="noreferrer" class="btn-ghost-gold w-full rounded-xl px-5 py-3.5 text-sm">🔌 為你的 AI 助手接入 ATLAS-MCP</a>
+        </div>
+        <div class="flex flex-col items-center gap-3">
+          <span class="text-xs tracking-widest text-muted-foreground">開發者 / 開源貢獻者</span>
+          <a href="https://github.com/kaecer68/atlas-go" target="_blank" rel="noreferrer" class="btn-ghost-gold w-full rounded-xl px-5 py-3.5 text-sm">★ Star ATLAS-GO</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       Footer — 風險聲明
+       ============================================================ -->
+  <footer class="border-t border-border/60 bg-card/40">
+    <div class="mx-auto max-w-4xl px-6 py-12 text-sm leading-relaxed text-muted-foreground">
+      <p class="font-bold text-foreground">⚠ atlas 是觀測 + 模擬 + 紀律輔助系統，不是下單系統。</p>
+      <p class="mt-2">進出場決定權永遠在你手上。所有預測為機率性陳述（附歷史命中率），<strong class="text-foreground">不保證獲利、不構成投資建議</strong>。投資有風險，決策責任自負。</p>
+      <div class="rule-gold my-6"></div>
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs"><span>atlas-go · AGPL-3.0</span><a href="https://github.com/kaecer68/atlas-go" target="_blank" rel="noreferrer" class="text-primary hover:underline">GitHub</a><a href="https://atlas.goluck.uk/client/home" class="text-primary hover:underline">AI 台股觀測站</a><a href="privacy.html" class="text-primary hover:underline">隱私權政策</a></p>
+    </div>
+  </footer>
+
+</main>
+<script src="assets/js/main.js" defer></script>
+<script>
+  // 2026-09-08 靜默 SSO:會員已在 member.goluck.uk 登入 → Login 換成「會員中心」。
+  // credentials:'include' 帶 member 的 refresh cookie(host-only,atlas→member
+  // 為 same-site 一定送出);CORS 白名單由 go-member ALLOWED_ORIGINS 控制。
+  (function () {
+    fetch("https://member.goluck.uk/api/v1/auth/session", { credentials: "include" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.loggedIn) return;
+        document.querySelectorAll(".topbar-login, .topbar__mobile-link--cta").forEach(function (a) {
+          a.setAttribute("href", "https://member.goluck.uk/dashboard");
+          a.removeAttribute("target");
+          a.removeAttribute("rel");
+          var span = a.querySelector("span");
+          if (span) { span.textContent = "會員中心"; } else { a.textContent = "會員中心"; }
+        });
+      })
+      .catch(function () {});
+  })();
+</script>
+
+</body>
+</html>
