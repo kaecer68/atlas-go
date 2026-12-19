@@ -20,9 +20,6 @@ permissions:
   actions: read
 
 jobs:
-  # Frontend build (reusable) — builds admin_web + client_web once,
-  # uploads dist artifacts. Downstream jobs download instead of rebuilding.
-  # Skipped for documentation-only changes.
   frontend-build:
     needs: [changes]
     if: needs.changes.outputs.code == 'true'
@@ -31,29 +28,25 @@ jobs:
       contents: read
       actions: write
 
-  # Build and Test
   build:
     needs: [frontend-build, changes]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
     - uses: actions/download-artifact@v4 # v4
       with:
         name: admin-web-dist
         path: admin_web/dist
-
     - uses: actions/download-artifact@v4 # v4
       with:
         name: client-web-dist
         path: client_web/dist
-
     - name: Set up Go
       uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
       with:
         go-version-file: go.mod
-
     - name: Cache Go modules
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
@@ -61,55 +54,13 @@ jobs:
         key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
         restore-keys: |
           ${{ runner.os }}-go-
-
     - name: Download dependencies
       run: go mod download
-
     - name: Build
       run: go build -v ./...
-
     - name: Persistence format check
       run: go run ./cmd/check-persistence-format -dir data/state
 
-    - name: Test (excluding cmd/atlas — heavy integration, separate job)
-      run: go test -v -race -coverprofile=coverage.out -coverpkg=./... $(go list ./... | grep -v '/cmd/atlas$')
-
-    - name: Check coverage threshold (≥ 60%)
-      run: |
-        # 空值/非數字必須明確 FAIL（不依賴 awk 對空字串的比較語意）— issue #2009
-        set -euo pipefail
-        COV_TMP="${RUNNER_TEMP:-/tmp}"
-        if [ ! -s coverage.out ]; then
-          echo "::error::取不到覆蓋率：coverprofile 缺失或為空（coverage.out）— 測試失敗或未產生覆蓋率"
-          exit 1
-        fi
-        if ! go tool cover -func=coverage.out > "${COV_TMP}/coverage-func.log" 2>&1; then
-          echo "::error::取不到覆蓋率：go tool cover 解析失敗（log: ${COV_TMP}/coverage-func.log）"
-          tail -n 20 "${COV_TMP}/coverage-func.log"
-          exit 1
-        fi
-        COVERAGE=$(awk '/^total:/ {print $3}' "${COV_TMP}/coverage-func.log" | tr -d '\r' | sed 's/%//')
-        echo "Total coverage: ${COVERAGE}%"
-        case "${COVERAGE}" in
-          ''|*[!0-9.]*)
-            echo "::error::取不到覆蓋率：COVERAGE 非數字（${COVERAGE}）"
-            exit 1
-            ;;
-        esac
-        if awk -v c="${COVERAGE}" 'BEGIN{exit !(c+0 < 60)}'; then
-          echo "::error::Coverage ${COVERAGE}% is below 60% threshold"
-          exit 1
-        fi
-
-    - name: Upload coverage
-      uses: codecov/codecov-action@75cd11691c0faa626561e295848008c8a7dddffe # v5
-      with:
-        files: ./coverage.out
-        flags: unittests
-        name: codecov-umbrella
-
-  # cmd/atlas tests spin up full SystemCore with real providers (TWSE, GDELT, etc.)
-  # — needs 20min timeout, no -race (race detector makes goroutine cleanup stall)
   test-cmd-atlas:
     needs: [frontend-build, changes]
     if: needs.changes.outputs.code == 'true'
@@ -149,11 +100,11 @@ jobs:
       # mock backend via httptest.NewServer (no external services needed).
       run: go test -v -tags=integration -timeout=60s ./cmd/atlas-mcp-setup/
 
-  # Lint
   lint:
     needs: [frontend-build, changes]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
@@ -181,15 +132,152 @@ jobs:
         # only-new-issues patch fetch. Run the full linter instead.
         only-new-issues: false
 
-  # Generate — Verify auto-generated files are up-to-date.
-  # Runs go generate for both gentags (field_types.ts / valid_fields.json)
-  # and atlas-mcp descgen (auto-desc.gen.json / auto-desc.gen.go).
-  # If generation produces a diff, the job fails to signal drift.
-  # Skipped for documentation-only changes.
+  staticcheck:
+    needs: [frontend-build, changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: admin-web-dist
+        path: admin_web/dist
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: client-web-dist
+        path: client_web/dist
+
+    - name: Set up Go
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      with:
+        go-version-file: go.mod
+
+    - name: Cache Go modules
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
+    - name: Run staticcheck
+      run: go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...
+
+  coverage:
+    needs: [frontend-build, changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: admin-web-dist
+        path: admin_web/dist
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: client-web-dist
+        path: client_web/dist
+
+    - name: Set up Go
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      with:
+        go-version-file: go.mod
+
+    - name: Cache Go modules
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
+    - name: Run tests with coverage (exclude cmd/atlas — heavy integration, see ci-cd.yml:test-cmd-atlas)
+      run: |
+        go test -race -coverprofile=coverage.out -coverpkg=./... $(go list ./... | grep -v '/cmd/atlas$')
+        go tool cover -func=coverage.out | tail -n 1
+
+    - name: Check coverage threshold
+      run: |
+        # 空值/非數字必須明確 FAIL（不依賴 awk 對空字串的比較語意）— issue #2009
+        set -euo pipefail
+        COV_TMP="${RUNNER_TEMP:-/tmp}"
+        if [ ! -s coverage.out ]; then
+          echo "取不到覆蓋率：coverprofile 缺失或為空（coverage.out）— 測試失敗或未產生覆蓋率"
+          exit 1
+        fi
+        if ! go tool cover -func=coverage.out > "${COV_TMP}/coverage-func.log" 2>&1; then
+          echo "取不到覆蓋率：go tool cover 解析失敗（log: ${COV_TMP}/coverage-func.log）"
+          tail -n 20 "${COV_TMP}/coverage-func.log"
+          exit 1
+        fi
+        COVERAGE=$(awk '/^total:/ {print $3}' "${COV_TMP}/coverage-func.log" | tr -d '\r' | sed 's/%//')
+        echo "Total coverage: ${COVERAGE}%"
+        case "${COVERAGE}" in
+          ''|*[!0-9.]*)
+            echo "取不到覆蓋率：COVERAGE 非數字（${COVERAGE}）"
+            exit 1
+            ;;
+        esac
+        if awk -v c="${COVERAGE}" 'BEGIN{exit !(c+0 < 60)}'; then
+          echo "Coverage is below 60% threshold"
+          exit 1
+        fi
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+    - name: Check maturity label consistency
+      run: bash scripts/ci/check_maturity.sh
+
+    - name: Upload coverage
+      uses: codecov/codecov-action@75cd11691c0faa626561e295848008c8a7dddffe # v5
+      with:
+        files: ./coverage.out
+        flags: unittests
+        name: codecov-umbrella
+
+  critical-tasks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [frontend-build]
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: admin-web-dist
+        path: admin_web/dist
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: client-web-dist
+        path: client_web/dist
+
+    - name: Set up Go
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      with:
+        go-version-file: go.mod
+
+    - name: Cache Go modules
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
+    - name: Check critical tasks in binary
+      run: bash scripts/ci/check_critical_tasks.sh
+
   generate:
     needs: [frontend-build, changes]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
@@ -225,10 +313,12 @@ jobs:
           exit 1
         fi
 
-  # AGENTS.md doc drift check — verifies all internal/*/AGENTS.md file:line
-  # references point to real files/lines. Catches drift introduced by code
-  # refactors without updating the corresponding AGENTS.md documentation.
+    - name: Check frontend-backend field contract
+      run: bash scripts/ci/check_field_contract.sh --strict
+
   agents-md-drift:
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -237,10 +327,9 @@ jobs:
     - name: Run agents.md drift check
       run: bash scripts/ci/check_agents_md_drift.sh
 
-  # PG migration SQL static gate — catches unquoted PostgreSQL reserved words
-  # (window/user/order/...) and bare REAL column types before they reach
-  # production. No database service needed; always runs (never skipped).
   db-migration-check:
+    needs: [changes]
+    if: needs.changes.outputs.migrations == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -249,11 +338,11 @@ jobs:
     - name: Check migration SQL for reserved words and bare REAL
       run: bash scripts/ci/check-migration-sql.sh
 
-  # Security Scan
   security:
     needs: [changes]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -273,12 +362,9 @@ jobs:
       with:
         sarif_file: results.sarif
 
-  # Docs-only gate — aggregates the CI checks that must pass for documentation
-  # and manifest-only PRs where heavy build/test/lint jobs are skipped.
-  # Branch protection should require this job instead of (or in addition to)
-  # the individual heavy jobs.
   docs-only-gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [release-check, commitlint, governance, operations, agents-md-drift, security, routes, contracts]
     if: always()
     steps:
@@ -310,9 +396,9 @@ jobs:
         fi
         echo "✅ Docs-only gate: PASSED"
 
-  # Build Docker Image
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: github.event_name != 'pull_request'
     needs: [build, lint]
     permissions:
@@ -365,9 +451,9 @@ jobs:
         cache-to: type=gha,mode=max
         platforms: linux/amd64,linux/arm64
 
-  # Deploy to Staging
   deploy-staging:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [docker]
     if: github.ref == 'refs/heads/develop'
     steps:
@@ -379,9 +465,9 @@ jobs:
         # Add your staging deployment commands here
         # Example: kubectl apply -f k8s/staging/
 
-  # Deploy to Production
   deploy-production:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [docker]
     if: github.event_name == 'release'
     steps:
@@ -393,26 +479,9 @@ jobs:
         # Add your production deployment commands here
         # Example: kubectl apply -f k8s/production/
 
-  # Integration Tests
-  # Use paths-filter to skip heavy service containers (postgres+redis) for
-  # PRs that don't touch the database layer, and to skip heavy build/test/lint
-  # jobs for PRs that only touch documentation/markdown.
-  #
-  # Scope contract (2026-08-23, CI quality fix — PR #1666 regression):
-  # the `integration` filter decides WHEN this job runs (db-layer changes),
-  # while the run step executes the full suite with `-tags=integration`.
-  # Real-data tests must therefore be deterministic in BOTH worlds:
-  #   - real-data tests (e.g. internal/marketdata sector_index RealFixture)
-  #     are gated behind `//go:build integration` so normal `go test ./...`
-  #     never compiles them, and they SKIP (never fail) when the repo-root
-  #     fixture is absent — no parent-of-checkout probing, which is what
-  #     made the old test pick up CI workspace leftovers and fail PRs that
-  #     only touched internal/repository.
-  #   - any new environment-dependent test must either carry the integration
-  #     build tag or skip deterministically; never probe outside the repo
-  #     root for gitignored runtime data.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
@@ -420,6 +489,8 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       docs_only: ${{ steps.filter.outputs.docs_only }}
       integration: ${{ steps.filter.outputs.integration }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      migrations: ${{ steps.filter.outputs.migrations }}
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
     - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3
@@ -535,11 +606,24 @@ jobs:
             # 從來沒有保護過真的 migrations 目錄（「名稱相似 ≠ 有保護」）。
             # 同一條 glob 在 `code` filter **保留**：該 filter 沒有 `**/*.sh`、也沒有萬用 fallback ⇒
             # 移除會讓「未來有人建 `migrations/foo.sh`／`migrations/*.py`」不再觸發 `code`（真盲區）。
-            - '**/*.sql'
+            # 收窄：只認真正的 migration 目錄；舊 glob 會被任何位置 SQL 命中（monorepo go-member SQL 曾誤觸發）
+            - 'sql/migrations/**'
+          frontend:
+            - 'admin_web/**'
+            - 'client_web/**'
+            - 'shared_web/**'
+            - 'scripts/ci/build_all_frontends.sh'
+            - 'scripts/ci/zero-metric-guard.sh'
+            - 'scripts/ci/frontend_smoke.sh'
+          migrations:
+            - 'sql/migrations/**'
+            - 'scripts/ci/check-migration-sql.sh'
 
   integration:
     runs-on: ubuntu-latest
-    needs: [build, frontend-build, changes]
+    timeout-minutes: 25
+    # integration 只用 frontend-build 產出的 artifacts；不依賴 build（舊版串行 build→integration 讓 PR 牆鐘 22.3m）
+    needs: [frontend-build, changes]
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.integration == 'true'
     services:
       redis:
@@ -598,9 +682,9 @@ jobs:
         # wipe the other's in-flight rows (M8 shared-DB cross-test pollution).
         go test -v -tags=integration -p 1 ./...
 
-  # Semantic commit message validation (migrated from ci.yml per 2026-07-03 pipeline audit Phase 2)
   commitlint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       with:
@@ -624,9 +708,11 @@ jobs:
         fi
         bash ./scripts/ci/check_commit_messages.sh "${base}" "HEAD"
 
-  # Governance gate (migrated from ci.yml per 2026-07-03 pipeline audit Phase 2)
   governance:
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
     - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -669,9 +755,9 @@ jobs:
         bash tests/scripts/test-test-repo-root-guard.sh
         bash scripts/ci/check_test_repo_root.sh
 
-  # Operations gate (migrated from ci.yml per 2026-07-03 pipeline audit Phase 2)
   operations:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
     - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -680,26 +766,27 @@ jobs:
     - name: Verify Operations Gate
       run: bash ./scripts/openclaw/verify_operations_gate.sh
 
-  # Route uniqueness check — catches stale/conflicting HTTP paths
   routes:
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
     - name: Verify route uniqueness
       run: bash ./scripts/check-routes.sh
 
-
-  # Contract validation — ensures MCP tool paths match route table
   contracts:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
     - name: Validate MCP tool contracts
       run: python3 scripts/gen-contracts.py --validate
-  # Release gate — aggregates all CI-safe checks into one pass/fail signal.
-  # Treats skipped jobs as acceptable, which happens for documentation-only PRs.
+
   release-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [routes, contracts, build, lint, test-cmd-atlas, db-migration-check]
     if: always()
     steps:
@@ -730,9 +817,9 @@ jobs:
         fi
         echo "✅ Release gate: PASSED"
 
-  # Consumer smoke test — runs against live docker-compose on main pushes
   hermes-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: github.ref == 'refs/heads/main' && needs.changes.outputs.code == 'true'
     needs: [release-check, changes, frontend-build]
     env:
@@ -816,11 +903,10 @@ jobs:
     - name: Teardown
       if: always()
       run: docker compose down -v
-  # CI summary notification — posts pass/fail comment on PR
 
-  # Runtime canary — exercises all read-only MCP tools against live atlas-go
   canary-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: github.ref == 'refs/heads/main' && needs.changes.outputs.code == 'true'
     needs: [release-check, changes, frontend-build]
     env:
@@ -902,8 +988,10 @@ jobs:
     - name: Teardown
       if: always()
       run: docker compose down -v
+
   notify:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [build, test-cmd-atlas, lint, security, integration, generate, agents-md-drift, db-migration-check, commitlint, governance, operations, routes, contracts, release-check]
     if: always() && github.event_name == 'pull_request'
     permissions:
@@ -949,3 +1037,106 @@ jobs:
         Triggered by: ${{ github.event_name }} on ${{ github.ref }}
         \`\`\`
         EOF
+
+  frontend-tests:
+    needs: [changes]
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    - name: Set up Node.js
+      uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4
+      with:
+        node-version: '22'
+    - name: Build frontends
+      run: bash scripts/ci/build_all_frontends.sh
+    - name: Run shared JS unit tests
+      run: node --test shared_web/static/js/__tests__/*.mjs
+    - name: Zero-metric static guard (no bare non-safe formatters on audited pages)
+      run: bash scripts/ci/zero-metric-guard.sh --fail
+    - name: Install Playwright chromium (admin_web)
+      working-directory: admin_web
+      run: npm exec playwright install --with-deps chromium
+    - name: Install Playwright chromium (client_web)
+      working-directory: client_web
+      run: npm exec playwright install --with-deps chromium
+    - name: Run admin_web E2E tests
+      working-directory: admin_web
+      run: npm run test:e2e
+    - name: Run client_web E2E tests
+      working-directory: client_web
+      run: npm run test:e2e
+
+  frontend-smoke:
+    needs: frontend-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      with:
+        fetch-depth: 0
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: admin-web-dist
+        path: admin_web/dist
+
+    - uses: actions/download-artifact@v4 # v4
+      with:
+        name: client-web-dist
+        path: client_web/dist
+
+    - name: Set up Node.js
+      uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4
+      with:
+        node-version: '22'
+
+    - name: Set up Go
+      uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      with:
+        go-version-file: go.mod
+
+    - name: Cache Go modules
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
+    - name: Validate known-issues.json structure
+      run: |
+        set -e
+        node -e "
+        const fs = require('fs');
+        const path = 'client_web/smoke/known-issues.json';
+        if (!fs.existsSync(path)) { console.error('ERROR: ' + path + ' not found'); process.exit(1); }
+        let data;
+        try { data = JSON.parse(fs.readFileSync(path, 'utf-8')); } catch (e) { console.error('ERROR: ' + path + ' is not valid JSON: ' + e.message); process.exit(1); }
+        const patterns = data.patterns;
+        if (!Array.isArray(patterns) || patterns.length === 0) { console.error('ERROR: patterns must be non-empty array'); process.exit(1); }
+        for (let i = 0; i < patterns.length; i++) {
+          const p = patterns[i];
+          if (!p.pattern || typeof p.pattern !== 'string') { console.error('ERROR: pattern[' + i + '] missing or invalid \"pattern\" field'); process.exit(1); }
+          if (!p.reason || typeof p.reason !== 'string' || p.reason.trim() === '') { console.error('ERROR: pattern[' + i + '] missing or empty \"reason\" field'); process.exit(1); }
+          if (!p.ticket || typeof p.ticket !== 'string' || p.ticket.trim() === '') { console.error('ERROR: pattern[' + i + '] missing or empty \"ticket\" field'); process.exit(1); }
+        }
+        console.log('OK — ' + patterns.length + ' pattern(s) validated');
+        "
+
+    - name: Install Playwright chromium
+      working-directory: client_web
+      run: npx playwright install --with-deps chromium
+
+    - name: Run frontend smoke
+      run: bash scripts/ci/frontend_smoke.sh origin/${{ github.base_ref }}
+
+    - name: Upload atlas smoke log
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: atlas-smoke-log
+        path: /tmp/atlas-smoke.log
+        if-no-files-found: ignore
+

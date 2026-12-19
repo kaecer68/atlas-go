@@ -30,7 +30,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR \
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SCRIPT="$ROOT/scripts/ci/frontend_smoke.sh"
-WORKFLOW="$ROOT/.github/workflows/quality.yml"
+WORKFLOW="$ROOT/.github/workflows/ci-cd.yml"
 REAL_GIT=$(command -v git)
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -218,7 +218,7 @@ scenario7_static_wiring() {
   grep -Fq "SMOKE_RESULT=SKIP" "$SCRIPT" || grep -Fq "SMOKE_RESULT=PASS" "$SCRIPT" || \
     fail "scenario7: skip/pass must stay machine-readable (SMOKE_RESULT marker)"
   grep -Fq "bash scripts/ci/frontend_smoke.sh origin/" "$WORKFLOW" || \
-    fail "scenario7: quality.yml no longer calls the frontend smoke gate"
+    fail "scenario7: ci-cd.yml no longer calls the frontend smoke gate"
   echo "  ✓ scenario7: static wiring (exit 3 implemented + documented, skip marker, CI call)"
 }
 

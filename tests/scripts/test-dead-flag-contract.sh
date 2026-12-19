@@ -184,7 +184,7 @@ else
 fi
 
 # ── ⑨ 接線契約：守門必須真的有呼叫端 ─────────────────────────────────────────
-for f in Makefile .github/workflows/quality.yml; do
+for f in Makefile .github/workflows/ci-cd.yml; do
   if grep -qF -- "zero-metric-guard.sh --fail" "$REPO/$f"; then
     ok "⑨ ${f} 以 --fail 呼叫 zero-metric-guard.sh"
   else
