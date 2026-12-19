@@ -53,6 +53,7 @@ const opts = {
         build.onEnd((result) => {
           if (result.errors.length > 0) return;
           copyFileSync("static/index.html", "dist/index.html");
+          copyFileSync("static/privacy.html", "dist/privacy.html");
           // Cache-bust the non-hashed entry assets (same rationale as
           // admin_web/esbuild.config.mjs: CDN edges that cached them under
           // the old immutable header never revalidate).

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隱私權與客服告知｜Atlas-Go</title>
+  <meta name="description" content="Atlas-Go 客服 Widget 與 AI 問答的資料處理、第三方語言模型與保存期限說明。">
+  <style>
+    :root { color-scheme: light dark; --bg: #0b0d10; --fg: #e5e7eb; --muted: #9ca3af; --border: #374151; --surface: #111827; --link: #93c5fd; }
+    @media (prefers-color-scheme: light) { :root { --bg: #fff; --fg: #111827; --muted: #4b5563; --border: #d1d5db; --surface: #f9fafb; --link: #1d4ed8; } }
+    body { margin: 0 auto; max-width: 820px; padding: 32px 20px 48px; font-family: system-ui, -apple-system, "Noto Sans TC", "PingFang TC", sans-serif; line-height: 1.7; color: var(--fg); background: var(--bg); }
+    h1 { font-size: 1.9rem; margin: 0 0 12px; }
+    h2 { font-size: 1.25rem; margin: 28px 0 8px; }
+    p, li { color: var(--muted); }
+    a { color: var(--link); }
+    section { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 16px 0; background: var(--surface); }
+    ul { padding-left: 1.2em; }
+  </style>
+</head>
+<body>
+  <p><a href="/client/">← 回 Atlas-Go</a></p>
+  <h1>Atlas-Go 隱私權與客服告知</h1>
+  <p>本頁說明 Atlas-Go 頁面上的客服 Widget 與 AI 問答如何處理你的資料。更新日期：2026-12-19。</p>
+
+  <section>
+    <h2>客服 Widget 與對話紀錄</h2>
+    <p>頁面右側的客服按鈕由 AI-Public／詹博凱營運的 support-hub 提供。開啟或使用客服時，你輸入的問題、AI 回覆、所在頁面 URL 與必要的連線資訊（IP 用於限流與安全）會傳送到 support-hub 自架 API，並保存於對話紀錄。</p>
+    <p>若你已登入 Atlas-Go（透過 go-member），系統可能透過本站短效 context token 取得你的站內使用者識別碼（及既有 email，若有），用於查詢你本人的唯讀狀態；不會要求或記錄密碼、完整卡號、銀行帳號或身分證字號。</p>
+  </section>
+  <section>
+    <h2>AI 回覆與第三方處理</h2>
+    <p>AI 回覆會將當下必要的對話內容與 Atlas-Go 公開客服文件片段傳送給第三方語言模型（目前為 DeepSeek-Flash，經本平台 Mac Mini 上的 LiteLLM 轉送；處理地點可能位於我國境外），僅用於產生該次回覆，不用於廣告或訓練模型。</p>
+  </section>
+  <section>
+    <h2>保存期限與你的權利</h2>
+    <ul>
+      <li>對話與訊息：最後活動後 180 天刪除。</li>
+      <li>工單：結案後 12 個月刪除。</li>
+      <li>限流與安全紀錄：30 天內清除。</li>
+      <li>查詢、更正、刪除或停止利用：請寄客服信箱 <a href="mailto:support-atlas@ai-public.win">support-atlas@ai-public.win</a>，並註明請求內容。</li>
+    </ul>
+    <p>完整技術規範見 <a href="https://support.ai-public.win/privacy.html">support-hub 客服與隱私告知</a>。</p>
+  </section>
+</body>
+</html>
