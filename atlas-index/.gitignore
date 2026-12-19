@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+output/
+remotion/out/
+.omo/
+.codegraph
+atlas-go-onepager-*.md

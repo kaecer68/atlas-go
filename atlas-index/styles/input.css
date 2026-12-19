@@ -1,0 +1,1248 @@
+/* ==========================================================================
+   ATLAS-GO One-Pager — Tailwind v4 源碼（唯一維護入口）
+   編譯: npm run build:css  →  styles/styles.css（產物，請勿手改）
+   ========================================================================== */
+
+@import "tailwindcss";
+
+/* --------------------------------------------------------------------------
+   1. 設計代幣 (Design Tokens)
+   深色海洋夜色主題：深藍黑底 + 天青主色 + 燈塔金
+   -------------------------------------------------------------------------- */
+:root {
+  --radius: 0.75rem;
+
+  /* 字體 */
+  --font-display: "Noto Serif TC", "Songti TC", serif;
+  --font-body: "Noto Sans TC", system-ui, sans-serif;
+
+  /* 基底 */
+  --background: oklch(15.87% 0.0091 264.3);
+  --foreground: oklch(96.53% 0.0069 247.9);
+  --surface: oklch(19.98% 0.0129 264.2);
+  --surface-raised: oklch(23.36% 0.0131 258.4);
+
+  /* shadcn 語義色 */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(26.81% 0.016 264.3);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(26.81% 0.016 264.3);
+  --muted-foreground: oklch(81.47% 0.0215 248.1);
+  --destructive: oklch(63.68% 0.2078 25.3);
+  --destructive-foreground: var(--foreground);
+  --input: oklch(100% 0 0 / 0.12);
+  --ring: oklch(77.17% 0.135 236.2 / 0.45);
+
+  /* 品牌色：天青（primary）+ 燈塔金（gold） */
+  --primary: oklch(77.17% 0.135 236.2);
+  --primary-foreground: var(--background);
+  --accent: var(--primary);
+  --accent-foreground: var(--background);
+  --gold: oklch(76.86% 0.1647 70.1);
+  --gold-soft: oklch(85% 0.12 80);
+
+  /* AI 機器人品牌色（§3.5 三張卡） */
+  --openclaw: oklch(57.71% 0.2152 27.3);   /* OpenClaw 紅 #DC2626 */
+  --aionclaw: oklch(62.21% 0.1682 32.1);   /* AionClaw 橘 #D95740 */
+
+  --border: oklch(28.3% 0.0187 258.4);
+
+  /* 漸層與陰影 */
+  --gradient-hero:
+    radial-gradient(900px 520px at 82% 12%, oklch(77.17% 0.135 236.2 / 0.1), transparent 70%),
+    linear-gradient(180deg, oklch(19.98% 0.0129 264.2) 0%, oklch(15.87% 0.0091 264.3) 100%);
+  --gradient-gold: linear-gradient(100deg, oklch(90% 0.09 220) 0%, oklch(77.17% 0.135 236.2) 50%, oklch(68% 0.13 245) 100%);
+  --gradient-rule: linear-gradient(90deg, transparent, oklch(77.17% 0.135 236.2 / 0.4), transparent);
+  --shadow-glow:
+    0 0 0 1px oklch(77.17% 0.135 236.2 / 0.22),
+    0 18px 60px -24px oklch(77.17% 0.135 236.2 / 0.35);
+  --shadow-panel: 0 24px 60px -32px oklch(0% 0 0 / 0.75);
+}
+
+/* 把 :root 代幣接進 Tailwind 主題（inline = 保留 var() 引用） */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-openclaw: var(--openclaw);
+  --color-aionclaw: var(--aionclaw);
+
+  --font-display: var(--font-display);
+  --shadow-glow: var(--shadow-glow);
+  --shadow-panel: var(--shadow-panel);
+  --radius-2xl: calc(var(--radius) + 8px);
+}
+
+/* --------------------------------------------------------------------------
+   2. Base
+   -------------------------------------------------------------------------- */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. 自訂元件 utilities（原 lovable 設計，逐一重建）
+   -------------------------------------------------------------------------- */
+
+/* 卡片面板 */
+@utility panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-panel);
+}
+
+/* 圓形編號徽章 */
+@utility num-badge {
+  background-image: var(--gradient-gold);
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--color-primary-foreground);
+  font-family: var(--font-display);
+  border-radius: 999px;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  font-weight: 700;
+  display: inline-flex;
+}
+
+/* 信任徽章膠囊 */
+@utility badge-trust {
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+  background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  border-radius: 999px;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8125rem;
+  display: inline-flex;
+}
+
+/* 主 CTA：金色實心按鈕 */
+@utility btn-gold {
+  background-image: linear-gradient(100deg, var(--gold-soft) 0%, var(--gold) 55%, oklch(68% 0.15 62) 100%);
+  color: oklch(19% 0.02 70);
+  font-weight: 700;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--gold) 55%, transparent),
+    0 14px 44px -16px color-mix(in oklab, var(--gold) 55%, transparent),
+    0 0 60px -30px color-mix(in oklab, var(--gold-soft) 70%, transparent);
+  transition: transform 0.2s, filter 0.2s, box-shadow 0.2s;
+
+  &:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--gold) 55%, transparent),
+      0 18px 54px -14px color-mix(in oklab, var(--gold) 55%, transparent),
+      0 0 80px -24px color-mix(in oklab, var(--gold-soft) 70%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+/* 次 CTA：金色描邊幽靈按鈕 */
+/* 2026-09-07: 藍色漸層按鈕(網站既有 --gradient-gold 天青漸層;註冊類 CTA 用,
+   與訂閱類金色按鈕區隔) */
+@utility btn-blue {
+  background-image: var(--gradient-gold);
+  color: oklch(19% 0.02 265);
+  font-weight: 700;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 55%, transparent),
+    0 14px 44px -16px color-mix(in oklab, var(--primary) 55%, transparent),
+    0 0 60px -30px color-mix(in oklab, var(--primary) 70%, transparent);
+  transition: transform 0.2s, filter 0.2s, box-shadow 0.2s;
+
+  &:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--primary) 55%, transparent),
+      0 18px 50px -14px color-mix(in oklab, var(--primary) 60%, transparent),
+      0 0 80px -20px color-mix(in oklab, var(--primary) 70%, transparent);
+    transform: translateY(-1px);
+  }
+}
+
+@utility btn-ghost-gold {
+  border: 1px solid var(--color-border);
+  color: var(--color-primary);
+  background-color: oklch(100% 0 0 / 0.03);
+  font-weight: 600;
+  transition: background-color 0.2s, transform 0.2s;
+
+  &:hover {
+    background-color: color-mix(in oklab, var(--color-primary) 14%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+/* 金色分隔線 */
+@utility rule-gold {
+  background-image: var(--gradient-rule);
+  height: 1px;
+}
+
+/* 金屬漸層文字 */
+@utility text-gold-gradient {
+  background-image: var(--gradient-gold);
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* CTA 區塊的放射漸層底 */
+@utility hero-bg {
+  background-image: var(--gradient-hero);
+}
+
+/* --------------------------------------------------------------------------
+   3.5 Top Bar — 入口頁導覽列（logo 左 + login 右）
+   sticky 浮在頁首，背景半透明 + backdrop-filter 模糊確保 hero 影像透得出來
+   但文字仍可讀；z-index 1000 確保在 .grain (999) 之上。
+   -------------------------------------------------------------------------- */
+@utility topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background-color: color-mix(in oklab, var(--color-background) 78%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+}
+
+@utility topbar-logo {
+  display: block;
+  height: 2.25rem;   /* h-9 — 與 navbar 視覺重量匹配 */
+  width: auto;
+}
+
+@utility topbar-brand-text {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;  /* 17px */
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-foreground);
+  white-space: nowrap;
+  background-image: linear-gradient(100deg, var(--gold-soft) 0%, var(--gold) 55%, oklch(68% 0.15 62) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@utility topbar-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-gold) 65%, transparent);
+  color: var(--color-gold);
+  background-color: color-mix(in oklab, var(--color-gold) 10%, transparent);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
+
+  &:hover {
+    background-color: var(--color-gold);
+    color: oklch(19% 0.02 70);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 22px -10px color-mix(in oklab, var(--color-gold) 75%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
+/* 手機版：logo 略縮、login 內距與字級縮減，避免在小螢幕擠壓 */
+@media (max-width: 640px) {
+  .topbar-logo {
+    height: 2rem; /* h-8 */
+  }
+  .topbar-login {
+    padding: 0.4rem 0.85rem;
+    font-size: 0.8125rem;
+    gap: 0.4rem;
+  }
+}
+
+/* 減少動態偏好：不要任何 hover transform */
+@media (prefers-reduced-motion: reduce) {
+  .topbar-login {
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .topbar-login:hover {
+    transform: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3.6 Top Bar — 主導覽選單 (mega menu dropdowns)
+   4 個主導覽 + 桌面 hover/click 顯示全寬 mega menu + 手機漢堡全螢幕 overlay。
+   樣式統一使用既有的 design tokens (--gold / --primary / --surface / --border)。
+   -------------------------------------------------------------------------- */
+
+/* === 桌面主導覽 list === */
+@utility topbar__nav {
+  display: none;        /* 預設隱藏 (手機) */
+}
+
+/* 右側群組：menus + login 包在同一個容器，gap 統一 */
+@utility topbar__actions {
+  display: none;        /* 預設隱藏 (手機) */
+  align-items: center;
+  gap: 0.25rem;        /* 與 menu 之間的 gap 一致 */
+}
+
+@utility topbar__menu-list {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@utility topbar__menu-item {
+  position: relative;
+}
+
+@utility topbar__menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.875rem;
+  background: transparent;
+  border: 0;
+  color: var(--color-foreground);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    background-color: color-mix(in oklab, var(--color-foreground) 8%, transparent);
+    color: var(--color-gold);
+  }
+
+  &[aria-expanded="true"] {
+    background-color: color-mix(in oklab, var(--color-gold) 14%, transparent);
+    color: var(--color-gold);
+  }
+}
+
+/* === Mega menu dropdown panel === */
+@utility topbar__menu-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background-color: color-mix(in oklab, var(--color-background) 92%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-gold) 25%, transparent);
+  box-shadow: 0 24px 60px -20px oklch(0% 0 0 / 0.6);
+  z-index: 999;
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  animation: topbar-menu-fade 0.18s ease-out;
+}
+
+@keyframes topbar-menu-fade {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@utility topbar__menu-inner {
+  max-width: 72rem;       /* max-w-6xl */
+  margin-inline: auto;
+  padding: 2rem 1.5rem 1.5rem;
+}
+
+/* === Panel header (eyebrow + title + subtitle) === */
+@utility topbar__menu-header {
+  margin-bottom: 1.5rem;
+  text-align: center;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+@utility topbar__menu-eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.6875rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+  margin-bottom: 0.5rem;
+}
+
+@utility topbar__menu-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 0.5rem;
+}
+
+@utility topbar__menu-subtitle {
+  font-size: 0.9375rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.6;
+}
+
+/* === 3-column grid (一般 menu 用) === */
+@utility topbar__menu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+@utility topbar__menu-card {
+  background-color: color-mix(in oklab, var(--color-surface) 70%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  border-radius: var(--radius-2xl);
+  padding: 1.25rem;
+  transition: border-color 0.2s, transform 0.2s;
+
+  &:hover {
+    border-color: color-mix(in oklab, var(--color-gold) 35%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+@utility topbar__menu-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background-color: color-mix(in oklab, var(--color-gold) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-gold) 30%, transparent);
+  color: var(--color-gold);
+  margin-bottom: 0.75rem;
+}
+
+@utility topbar__menu-card-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-bottom: 0.4rem;
+}
+
+@utility topbar__menu-card-desc {
+  font-size: 0.8125rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.6;
+}
+
+/* === 5-column pricing grid === */
+@utility topbar__menu-pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.75rem;
+}
+
+@utility topbar__pricing-card {
+  position: relative;
+  background-color: color-mix(in oklab, var(--color-surface) 70%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  border-radius: var(--radius-2xl);
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  transition: border-color 0.2s, transform 0.2s;
+
+  &:hover {
+    border-color: color-mix(in oklab, var(--color-gold) 35%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+/* Featured pricing card — featured variant (regular CSS, not @utility,
+   because Tailwind v4 doesn't accept BEM --modifier utility names) */
+.topbar__pricing-card--featured {
+  border-color: color-mix(in oklab, var(--color-gold) 55%, transparent);
+  background-color: color-mix(in oklab, var(--color-gold) 6%, var(--color-surface));
+  box-shadow: 0 8px 28px -10px color-mix(in oklab, var(--color-gold) 40%, transparent);
+}
+.topbar__pricing-card--featured .topbar__pricing-tier {
+  color: var(--color-gold);
+}
+
+@utility topbar__pricing-badge {
+  position: absolute;
+  top: -0.625rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--color-gold);
+  color: oklch(19% 0.02 70);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+@utility topbar__pricing-tier {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.02em;
+}
+
+
+
+@utility topbar__pricing-price {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--color-foreground);
+  line-height: 1.1;
+}
+
+@utility topbar__pricing-unit {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+  margin-left: 0.125rem;
+}
+
+@utility topbar__pricing-desc {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-foreground);
+  line-height: 1.4;
+}
+
+@utility topbar__pricing-hook {
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.5;
+  margin-top: auto;
+}
+
+/* === CTA strip at bottom of panel === */
+@utility topbar__menu-cta {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@utility topbar__menu-cta-text {
+  font-size: 0.875rem;
+  color: var(--color-muted-foreground);
+}
+
+@utility topbar__menu-cta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-gold);
+  text-decoration: none;
+  padding: 0.4rem 0.875rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-gold) 50%, transparent);
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover {
+    background-color: color-mix(in oklab, var(--color-gold) 14%, transparent);
+  }
+}
+
+/* === 手機版：漢堡按鈕 === */
+@utility topbar__hamburger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: transparent;
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  border-radius: 0.5rem;
+  color: var(--color-foreground);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+
+  &:hover {
+    background-color: color-mix(in oklab, var(--color-foreground) 8%, transparent);
+    border-color: var(--color-gold);
+  }
+}
+
+/* === 手機版全螢幕 overlay === */
+@utility topbar__mobile-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  background-color: color-mix(in oklab, var(--color-background) 96%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  display: flex;
+  flex-direction: column;
+  animation: topbar-mobile-fade 0.2s ease-out;
+}
+
+@keyframes topbar-mobile-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@utility topbar__mobile-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
+}
+
+@utility topbar__mobile-menu-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-foreground);
+}
+
+@utility topbar__mobile-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: transparent;
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  border-radius: 0.5rem;
+  color: var(--color-foreground);
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:hover {
+    background-color: color-mix(in oklab, var(--color-foreground) 8%, transparent);
+  }
+}
+
+@utility topbar__mobile-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.5rem;
+  gap: 0.25rem;
+}
+
+@utility topbar__mobile-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-foreground);
+  text-decoration: none;
+  background-color: color-mix(in oklab, var(--color-surface) 50%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-border) 50%, transparent);
+  transition: background-color 0.15s, border-color 0.15s;
+
+  &::after {
+    content: "→";
+    color: var(--color-muted-foreground);
+    font-weight: 400;
+  }
+
+  &:hover, &:focus-visible {
+    background-color: color-mix(in oklab, var(--color-gold) 10%, transparent);
+    border-color: color-mix(in oklab, var(--color-gold) 35%, transparent);
+    color: var(--color-gold);
+
+    &::after {
+      color: var(--color-gold);
+    }
+  }
+}
+
+@utility topbar__mobile-link--cta {
+  margin-top: 0.5rem;
+  background-color: color-mix(in oklab, var(--color-gold) 14%, transparent);
+  border-color: color-mix(in oklab, var(--color-gold) 50%, transparent);
+  color: var(--color-gold);
+  font-weight: 700;
+  justify-content: center;
+
+  &::after {
+    content: "";
+  }
+
+  &:hover, &:focus-visible {
+    background-color: var(--color-gold);
+    color: oklch(19% 0.02 70);
+  }
+}
+
+/* === 響應式：桌面 ≥ 768px 顯示主導覽，隱藏漢堡 === */
+@media (min-width: 768px) {
+  .topbar__actions {
+    display: flex;
+    margin-left: auto;   /* 推到右邊 */
+  }
+  .topbar__nav {
+    display: block;
+  }
+  .topbar__hamburger {
+    display: none;
+  }
+}
+
+/* === 中等螢幕：5 欄 pricing grid 變 2 欄 === */
+@media (max-width: 1023px) {
+  .topbar__menu-pricing-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* === 減少動態偏好：停用 mega menu 動畫 === */
+@media (prefers-reduced-motion: reduce) {
+  .topbar__menu-panel {
+    animation: none;
+  }
+  .topbar__mobile-menu {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. §3.5 AI 機器人下載區（原為 index.html 內嵌 <style>，移入此處管理）
+   三張卡各自品牌色：OpenClaw 紅 / Hermes 金 / AionClaw 橘
+   -------------------------------------------------------------------------- */
+#ai-downloads {
+  background-color: color-mix(in oklab, var(--card) 40%, transparent);
+  border-top-color: color-mix(in oklab, var(--gold) 25%, transparent);
+  border-bottom-color: color-mix(in oklab, var(--gold) 25%, transparent);
+
+  .panel {
+    border-color: color-mix(in oklab, var(--gold) 25%, transparent);
+
+    &:hover {
+      border-color: color-mix(in oklab, var(--gold) 45%, transparent);
+    }
+  }
+
+  /* 區塊預設主色 = 金 */
+  .text-primary { color: var(--gold); }
+  .text-primary\/80 { color: color-mix(in oklab, var(--gold) 80%, transparent); }
+  .text-primary\/70 { color: color-mix(in oklab, var(--gold) 70%, transparent); }
+  .bg-primary\/10 { background-color: color-mix(in oklab, var(--gold) 10%, transparent); }
+  .border-primary\/30 { border-color: color-mix(in oklab, var(--gold) 30%, transparent); }
+
+  /* 第 1 張卡 OpenClaw = 紅 */
+  .panel:nth-of-type(1) {
+    border-color: color-mix(in oklab, var(--openclaw) 35%, transparent);
+
+    &:hover { border-color: color-mix(in oklab, var(--openclaw) 55%, transparent); }
+
+    .text-primary, .text-primary\/80, .text-primary\/70, a {
+      color: var(--openclaw);
+    }
+    .bg-primary\/10 { background-color: color-mix(in oklab, var(--openclaw) 10%, transparent); }
+    .border-primary\/30 { border-color: color-mix(in oklab, var(--openclaw) 30%, transparent); }
+  }
+
+  /* 第 3 張卡 AionClaw = 橘 */
+  .panel:nth-of-type(3) {
+    border-color: color-mix(in oklab, var(--aionclaw) 35%, transparent);
+
+    &:hover { border-color: color-mix(in oklab, var(--aionclaw) 55%, transparent); }
+
+    .text-primary, .text-primary\/80, .text-primary\/70, a {
+      color: var(--aionclaw);
+    }
+    .bg-primary\/10 { background-color: color-mix(in oklab, var(--aionclaw) 10%, transparent); }
+    .border-primary\/30 { border-color: color-mix(in oklab, var(--aionclaw) 30%, transparent); }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Hero 燈塔光影系統（純 CSS/SVG 渲染，無影片）
+   層疊順序（底→頂）：海景圖 → .hero-light 光效層(screen) → 三層漸層遮罩
+   光效錨點 (--lamp-x / --lamp-y) 由 assets/js/main.js 依 object-cover
+   裁切數學即時計算；遮罩以燈為圓心做距離衰減暗化。
+   -------------------------------------------------------------------------- */
+
+/* 以燈為心的距離衰減暗化（取代原本的全面平塗黑罩） */
+.hero-shade-radial {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    1000px 640px at var(--lamp-x, 73.75%) var(--lamp-y, 25.4%),
+    transparent 0%,
+    color-mix(in oklab, var(--color-background) 14%, transparent) 32%,
+    color-mix(in oklab, var(--color-background) 42%, transparent) 56%,
+    color-mix(in oklab, var(--color-background) 70%, transparent) 80%,
+    color-mix(in oklab, var(--color-background) 86%, transparent) 100%
+  );
+}
+
+/* 左側文字可讀性紗罩（在抵達燈塔前淡出，不壓燈光） */
+.hero-shade-text {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--color-background) 78%, transparent) 0%,
+    color-mix(in oklab, var(--color-background) 45%, transparent) 30%,
+    transparent 55%
+  );
+}
+
+/* 底部漸入頁面底色（section 銜接） + 頂部輕壓 */
+.hero-shade-bottom {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-background) 30%, transparent) 0%,
+    transparent 22%,
+    transparent 58%,
+    color-mix(in oklab, var(--color-background) 55%, transparent) 82%,
+    var(--color-background) 100%
+  );
+}
+
+/* --------------------------------------------------------------------------
+   6. 微動畫
+   -------------------------------------------------------------------------- */
+
+/* 龍蝦吉祥物：緩慢浮沉 */
+@keyframes lobster-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+.lobster-float {
+  animation: lobster-float 7s ease-in-out infinite;
+}
+
+/* 滾動進場（JS IntersectionObserver 加 .is-visible） */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 舞台追光：柔和光斑跟隨目前閱讀的 section（JS 驅動 focal point） */
+.stage-spotlight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    640px 460px at var(--spot-x, 50%) var(--spot-y, 30%),
+    oklch(86% 0.09 85 / 0.12) 0%,
+    oklch(82% 0.06 230 / 0.055) 45%,
+    transparent 75%
+  );
+}
+
+/* 減少動態偏好：全部靜態呈現 */
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .lobster-float {
+    animation: none;
+  }
+  .stage-spotlight {
+    display: none;
+  }
+  /* 靜態燈光保留（光存在但不動），動畫全停 */
+  .hero-light *,
+  .hero-light *::before {
+    animation: none !important;
+  }
+}
+
+/* 手機版:燈芯落在文字區右緣 → 縮小亮區半徑、加強文字紗罩 */
+@media (max-width: 640px) {
+  .hero-shade-radial {
+    background: radial-gradient(
+      340px 300px at var(--lamp-x, 90%) var(--lamp-y, 25%),
+      transparent 0%,
+      color-mix(in oklab, var(--color-background) 30%, transparent) 35%,
+      color-mix(in oklab, var(--color-background) 62%, transparent) 60%,
+      color-mix(in oklab, var(--color-background) 85%, transparent) 82%,
+      color-mix(in oklab, var(--color-background) 93%, transparent) 100%
+    );
+  }
+  .hero-shade-text {
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-background) 85%, transparent) 0%,
+      color-mix(in oklab, var(--color-background) 55%, transparent) 45%,
+      transparent 78%
+    );
+  }
+}
+
+/* 手機版不做 +40px 位移（讓燈芯留在畫面右緣可見） */
+@media (max-width: 640px) {
+  .hero-media img {
+    object-position: 70% center;
+  }
+}
+
+
+/* ==========================================================================
+   5b. Hero 燈光本體（純 CSS/SVG 渲染 — 光束、霧氣、燈暈、呼吸）
+   設計筆記（2026-08-16 v8 重寫，依網路盤查結論）：
+   - 光暈/光束的衰減一律用「blur() 高斯衰減」：實心色 + 大 blur =
+     真正的連續亮度場，零漸層停點、零 8-bit banding。
+   - 不用 clip-path 切光束（會把 blur 外擴散硬切掉 → 邊緣半硬 = 割裂感），
+     光束形狀由「不同高度的模糊矩形堆疊」自然形成（近燈口窄亮、遠端寬淡）。
+   - 殘餘的 8-bit 量化色帶用兩層 feTurbulence 細噪打散（dither）：
+     光束內一層 screen 混合（只加亮），全頁一層固定 grain（taste-skill 規範）。
+   - 錨點 var(--lamp-x/--lamp-y) 由 JS 依 object-cover 裁切即時計算。
+   - 呼吸 = 多組 keyframes × 多週期，層與層永不重複同相（非機械正弦）。
+   - 探照燈慢速掃描 = 光束容器以燈為軸 rotate（transform-only，GPU 合成）。
+   - 只動 opacity / transform；blur 靜態、霧氣用 transform 平移。
+   ========================================================================== */
+
+:root {
+  /* 光束內部霧氣紋理（低頻 turbulence，大塊雲狀） */
+  --haze-uri: url("data:image/svg+xml,%3Csvg viewBox='0 0 480 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.03' numOctaves='4' stitchTiles='stitch'/%3E%3CfeGaussianBlur stdDeviation='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23h)' opacity='0.6'/%3E%3C/svg%3E");
+  /* 細顆粒抖動雜訊（anti-banding）：8-bit 漸層量化在暗背景會出現色帶
+     (Mach banding)，疊一層極淡灰噪把色帶邊界打散 — 印刷/影片用了幾十年的 dither */
+  --dither-uri: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.09'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)'/%3E%3C/svg%3E");
+  --grain-uri: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.045'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --beam-warm: 244, 238, 226;   /* 光束：中性暖白（低彩度） */
+  --lamp-amber: 255, 224, 170;  /* 燈暈：琥珀 */
+  --lamp-core: 255, 246, 228;   /* 燈芯：暖白 */
+}
+
+.hero-light {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen; /* 加色疊在海景上，黑色區域不影響畫面 */
+  pointer-events: none;
+}
+
+/* ---------------- 光束群（blur 高斯衰減堆疊，右緣錨定燈芯向左發散） ----------------
+   物理建模：真實體積光 = 光源亮度場在空氣中擴散（近似高斯）。
+   數層「實心色矩形 + 不同 blur 半徑」疊加：
+   - 每層純色 + blur → 邊緣高斯羽化，天生平滑，零漸層停點、零 banding
+   - 層高不同 → 近燈口只有窄層亮（核心軸），遠端寬層接管（散射變寬變淡）
+   - 長度方向用 parent mask 單一 alpha 斜坡做遠端溶解（軟消散，不硬切）
+   - 細顆粒 dither 層打散任何殘餘 8-bit 色帶
+   - 整組光束做極慢掃描 rotate（探照燈來回巡海） */
+.hero-beam {
+  position: absolute;
+  left: 0;
+  top: calc(var(--lamp-y, 25.4%) - 230px);
+  width: var(--lamp-x, 73.75%);
+  height: 460px;
+  transform-origin: right center;
+  animation: beam-sweep 24s ease-in-out infinite;
+  mask-image: linear-gradient(to right, transparent 0%, black 7%, black 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 7%, black 100%);
+}
+.hero-beam__layer {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  will-change: opacity;
+  mask-image: radial-gradient(ellipse 35% 50% at 100% 50%, black 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 35% 50% at 100% 50%, black 30%, transparent 80%);
+}
+/* blur 在 ::before 上（靜態 filter 只算一次）；opacity 動畫在外層 →
+   合成器每幀只疊 alpha，不重算高斯模糊（效能關鍵） */
+.hero-beam__layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(in oklab, to left,
+    rgba(var(--beam-warm), 0.92) 0%,
+    rgba(var(--beam-warm), 0.4) 52%,
+    rgba(var(--beam-warm), 0) 100%);
+  border-radius: 999px;   /* 端帽圓角：遠端是弧線消散，不是方角 */
+  filter: blur(var(--beam-blur, 30px));
+}
+
+/* 外層散射（最大最淡 — 光束在潮濕空氣中的氛圍底） */
+.hero-beam__ambient {
+  --beam-blur: 85px;
+  height: 340px;
+  opacity: 0.2;
+  animation: breath-a 16s ease-in-out infinite;
+}
+/* 主體 */
+.hero-beam__main {
+  --beam-blur: 55px;
+  height: 210px;
+  opacity: 0.34;
+  animation: breath-b 12s ease-in-out infinite;
+}
+/* 光軸 */
+.hero-beam__shaft {
+  --beam-blur: 30px;
+  height: 120px;
+  opacity: 0.5;
+  animation: breath-c 10s ease-in-out infinite;
+}
+/* 燈口核心（最窄最亮） */
+.hero-beam__core {
+  --beam-blur: 15px;
+  height: 56px;
+  opacity: 0.64;
+  animation: breath-d 8.5s ease-in-out infinite;
+}
+
+/* 霧氣紋理：turbulence 雲狀斑駁，緩慢漂移 = 光線穿過海氣的體積感。
+   用橢圓 mask 收邊（無 clip-path 硬切），blur 再軟化顆粒 */
+.hero-beam__haze {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.4;
+  animation: breath-a 15s ease-in-out infinite;
+  mask-image: radial-gradient(ellipse 105% 62% at 100% 50%, black 12%, transparent 76%);
+  -webkit-mask-image: radial-gradient(ellipse 105% 62% at 100% 50%, black 12%, transparent 76%);
+}
+.hero-beam__haze-tile {
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  left: -480px;
+  width: calc(100% + 480px);
+  background-image: var(--haze-uri);
+  background-size: 480px 240px;
+  animation: haze-drift 18s linear infinite;
+}
+
+/* 細顆粒 dither：打散 8-bit 色帶（screen 混合 = 只加亮不弄髒） */
+.hero-beam__dither {
+  position: absolute;
+  inset: 0;
+  background-image: var(--dither-uri);
+  background-size: 160px 160px;
+  mix-blend-mode: screen;
+  opacity: 0.6;
+}
+
+/* ---------------- 燈暈群（blur 高斯堆疊 — 燈芯小而收斂的暖光點） ----------------
+   從最外層 bloom 到燈芯 spark，全部「實心圓 + 漸增 blur」：
+   每個 blur 都是高斯衰減，疊起來 = 真實光暈的連續亮度場，沒有漸層停點 */
+.hero-glow {
+  position: absolute;
+  left: var(--lamp-x, 73.75%);
+  top: var(--lamp-y, 25.4%);
+}
+.hero-glow__layer {
+  position: absolute;
+  will-change: opacity;
+}
+.hero-glow__layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(var(--lamp-amber));
+  filter: blur(var(--glow-blur, 20px));
+}
+.hero-glow__bloom {
+  --glow-blur: 85px;
+  left: -150px;
+  top: -150px;
+  width: 300px;
+  height: 300px;
+  opacity: 0.3;
+  animation: breath-a 14s ease-in-out infinite;
+}
+.hero-glow__halo {
+  --glow-blur: 48px;
+  left: -85px;
+  top: -85px;
+  width: 170px;
+  height: 170px;
+  opacity: 0.42;
+  animation: breath-b 11s ease-in-out infinite;
+}
+.hero-glow__mid {
+  --glow-blur: 22px;
+  left: -44px;
+  top: -44px;
+  width: 88px;
+  height: 88px;
+  opacity: 0.55;
+  animation: breath-c 9s ease-in-out infinite;
+}
+.hero-glow__core {
+  --glow-blur: 10px;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  opacity: 0.8;
+  animation: breath-d 8s ease-in-out infinite;
+}
+.hero-glow__spark {
+  --glow-blur: 3px;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  opacity: 1;
+  animation: breath-lamp 6.5s ease-in-out infinite; /* 燈芯最快：真實燈絲的微顫 */
+}
+.hero-glow__spark::before {
+  background: rgb(var(--lamp-core));
+}
+
+/* ---------------- 呼吸曲線（多段式、多相位、多週期 — 非機械正弦） ----------------
+   四組基線 (a/b/c/d) 配不同週期 (16/12/10/8.5s…)：
+   層與層永不重複同相 → 疊起來像自然光的波動，不是單一正弦 */
+@keyframes breath-a {
+  0%, 100% { opacity: 0.22; }
+  18%      { opacity: 0.4; }
+  36%      { opacity: 0.3; }
+  54%      { opacity: 0.46; }
+  72%      { opacity: 0.34; }
+  88%      { opacity: 0.42; }
+}
+@keyframes breath-b {
+  0%, 100% { opacity: 0.28; }
+  20%      { opacity: 0.5; }
+  40%      { opacity: 0.38; }
+  60%      { opacity: 0.56; }
+  78%      { opacity: 0.42; }
+  92%      { opacity: 0.5; }
+}
+@keyframes breath-c {
+  0%, 100% { opacity: 0.36; }
+  16%      { opacity: 0.62; }
+  34%      { opacity: 0.48; }
+  50%      { opacity: 0.72; }
+  68%      { opacity: 0.54; }
+  84%      { opacity: 0.66; }
+}
+@keyframes breath-d {
+  0%, 100% { opacity: 0.46; }
+  22%      { opacity: 0.76; }
+  42%      { opacity: 0.6; }
+  58%      { opacity: 0.86; }
+  76%      { opacity: 0.68; }
+  90%      { opacity: 0.8; }
+}
+@keyframes breath-lamp {
+  0%, 100% { opacity: 0.9; }
+  12%      { opacity: 1; }
+  30%      { opacity: 0.94; }
+  48%      { opacity: 1; }
+  64%      { opacity: 0.95; }
+  82%      { opacity: 1; }
+}
+/* 探照燈慢速掃描：以燈為軸心來回巡海（極小角度，不離開畫面） */
+@keyframes beam-sweep {
+  0%, 100% { transform: rotate(-3.2deg); }
+  50%      { transform: rotate(1.4deg); }
+}
+@keyframes haze-drift {
+  from { transform: translateX(0); }
+  to   { transform: translateX(480px); }  /* 恰一格 tile → 無縫 */
+}
+
+/* 全頁極淡灰噪（anti-banding + 質感）— 依 taste-skill 規範：fixed、pointer-events none */
+.grain {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  pointer-events: none;
+  background-image: var(--grain-uri);
+  background-size: 160px 160px;
+  opacity: 1;
+}
+
+/* Hero 離開視窗時暂停所有光效動畫（JS 加 .is-paused，省電） */
+.hero-light.is-paused *,
+.hero-light.is-paused *::before {
+  animation-play-state: paused !important;
+}
+
+/* 手機版：光束依畫面比例增厚、霧氣減淡（省 GPU） */
+@media (max-width: 640px) {
+  .hero-beam {
+    transform: scaleY(1.3);   /* 補償 cover 裁切 */
+    animation: none;          /* 手機不做掃描（省 GPU + 避免文字晃動） */
+  }
+  .hero-beam__haze {
+    opacity: 0.3;
+  }
+  .hero-beam__main,
+  .hero-beam__shaft {
+    opacity: 0.28; /* 光束穿過標題區，手機版降透明度保可讀 */
+  }
+}

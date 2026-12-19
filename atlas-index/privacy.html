@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隱私權政策｜ATLAS-GO 台股觀測站</title>
+  <meta name="author" content="atlas-go">
+  <meta name="description" content="ATLAS-GO 台股觀測站入口頁的隱私權政策：說明本站蒐集哪些資料、如何使用與保護，以及您依個人資料保護法享有的權利。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="隱私權政策｜atlas-go 台股觀測站">
+  <meta property="og:description" content="ATLAS-GO 台股觀測站入口頁的隱私權政策：說明本站蒐集哪些資料、如何使用與保護，以及您依個人資料保護法享有的權利。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="canonical" href="https://atlas.goluck.uk/privacy.html">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="stylesheet" href="styles/styles.css?v=20260907a">
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+<header class="topbar" role="banner">
+    <div class="topbar__inner mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+      <!-- 左側：Logo -->
+      <a href="/" class="flex items-center gap-2 transition-opacity hover:opacity-85" aria-label="ATLAS-GO 台股觀測站 首頁">
+        <img src="assets/img/ATLAS-GO.png" alt="ATLAS-GO 台股觀測站" class="topbar-logo" width="907" height="789" decoding="async">
+        <span class="topbar-brand-text">ATLAS-GO</span>
+      </a>
+
+      <!-- 右側群組：menus + login (統一間距，靠右對齊) -->
+      <div class="topbar__actions">
+        <nav aria-label="主導覽列">
+          <ul class="topbar__menu-list">
+            <!-- Why Atlas -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-why-atlas" aria-expanded="false" aria-controls="menu-why-atlas">
+                <span>Why Atlas</span>
+              </button>
+            </li>
+            <!-- 會員方案 -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-pricing" aria-expanded="false" aria-controls="menu-pricing">
+                <span>會員方案</span>
+              </button>
+            </li>
+            <!-- 社群學習 -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-community" aria-expanded="false" aria-controls="menu-community">
+                <span>社群學習</span>
+              </button>
+            </li>
+            <!-- 問答提示 -->
+            <li class="topbar__menu-item">
+              <button class="topbar__menu-trigger" data-menu-target="menu-faq" aria-expanded="false" aria-controls="menu-faq">
+                <span>問答提示</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        <!-- 登入 -->
+        <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar-login">
+          <svg class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          <span>Login</span>
+        </a>
+      </div>
+
+      <!-- 手機版：漢堡按鈕 -->
+      <button class="topbar__hamburger" aria-label="開啟主導覽" aria-expanded="false" aria-controls="topbar-mobile-menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- ============================================================
+         下拉選單面板 (mega menu) - 放在 topbar 內，桌面 hover/click 顯示
+         ============================================================ -->
+
+    <!-- Why Atlas 面板 -->
+    <div class="topbar__menu-panel" id="menu-why-atlas" role="region" aria-label="Why Atlas 介紹" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">Why Atlas-Go</p>
+          <h2 class="topbar__menu-title">AI 巨浪已來，您還在一個人游泳嗎？</h2>
+          <p class="topbar__menu-subtitle">ATLAS-GO 是 AI 時代的散戶方舟 — 您只要上船，航海羅盤與造船的事情我們已經幹完了！</p>
+        </div>
+        <div class="topbar__menu-grid">
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">通用 AI 就像沒韁繩的野馬</h3>
+            <p class="topbar__menu-card-desc">財經資訊日日新，AI 在茫茫的龐大歷史數據、沒有結構化的計算引擎、沒有金融專業的紀律 — AI 就是個隨時會迷失、迷路船長。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 7v6c0 5.5 3.8 10.7 8 12 4.2-1.3 8-6.5 8-12V7l-8-5z"></path><path d="M9 12l2 2 4-4"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">ATLAS-GO 把航海羅盤做好了</h3>
+            <p class="topbar__menu-card-desc">把金融工程運算打包成 MCP 服務，你可以理解成我們把航線給畫好了，ATLAS-GO 把關於台股的相關知識、數據、計算都打包成結構化知識寶庫，彙整超過 33+ 個 SK 知識庫 — AI 一接上就懂。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">ATLAS-GO 為您在茫茫股海導航</h3>
+            <p class="topbar__menu-card-desc">ATLAS-GO 不搶投顧老師的飯碗，ATLAS-GO 讓您不再亂買、亂跟。教您買的管道很多，但是什麼時候下車，ATLAS-GO 讓您更有數。</p>
+          </article>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 你的打賞是讓這艘船繼續航行的燃料</span>
+          <a href="index.html#why-atlas" class="topbar__menu-cta-link">了解更多 →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 會員方案面板 -->
+    <div class="topbar__menu-panel" id="menu-pricing" role="region" aria-label="會員方案" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">會員方案</p>
+          <h2 class="topbar__menu-title">學習的階梯 — 從「不會用 AI」到「會用 AI」</h2>
+          <p class="topbar__menu-subtitle">不是「功能解鎖」，是陪你一步步學會用 AI 處理台股的旅程</p>
+        </div>
+        <div class="topbar__menu-pricing-grid">
+          <a href="index.html#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">訪客</h3>
+            <p class="topbar__pricing-price">免費</p>
+            <p class="topbar__pricing-desc">路過看看 atlas 在做什麼</p>
+            <p class="topbar__pricing-hook">今日判讀 · 七維錢潮雷達 · 個股快查</p>
+          </a>
+          <a href="index.html#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">一般觀眾</h3>
+            <p class="topbar__pricing-price">免費</p>
+            <p class="topbar__pricing-desc">加入社群，觀察學習</p>
+            <p class="topbar__pricing-hook">Discord/Telegram 官方社群（旁聽唯讀）</p>
+          </a>
+          <a href="index.html#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">白銀</h3>
+            <p class="topbar__pricing-price">NT$ 300<span class="topbar__pricing-unit">/月</span></p>
+            <p class="topbar__pricing-desc">在社群裡開始問 AI</p>
+            <p class="topbar__pricing-hook">每日 50 次問答 · 進階策略</p>
+          </a>
+          <a href="index.html#pricing-detail" class="topbar__pricing-card topbar__pricing-card--featured">
+            <span class="topbar__pricing-badge">⭐ 最受歡迎</span>
+            <h3 class="topbar__pricing-tier">黃金</h3>
+            <p class="topbar__pricing-price">NT$ 600<span class="topbar__pricing-unit">/月</span></p>
+            <p class="topbar__pricing-desc">獨立小房間，AI 只看你</p>
+            <p class="topbar__pricing-hook">獨立 VIP 房 · 每日 200 次 · 3 年回測</p>
+          </a>
+          <a href="index.html#pricing-detail" class="topbar__pricing-card">
+            <h3 class="topbar__pricing-tier">尊榮</h3>
+            <p class="topbar__pricing-price">NT$ 1,200<span class="topbar__pricing-unit">/月</span></p>
+            <p class="topbar__pricing-desc">自架你的 AI 助手</p>
+            <p class="topbar__pricing-hook">atlas-mcp 入門檔接入（200 查詢/日）· 進階/重量另購</p>
+          </a>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 註冊即享 7 天白銀體驗 · 年贊助享 10 個月費用</span>
+          <a href="index.html#pricing-detail" class="topbar__menu-cta-link">了解更多 →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 社群學習面板 -->
+    <div class="topbar__menu-panel" id="menu-community" role="region" aria-label="社群學習" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">社群學習</p>
+          <h2 class="topbar__menu-title">從「看別人問」開始 — 一起學會用 AI</h2>
+          <p class="topbar__menu-subtitle">在 1 對 N 的群組裡，看高手怎麼問，學別人怎麼問，自己試著問</p>
+        </div>
+        <div class="topbar__menu-grid">
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">Discord 官方社群（主力）</h3>
+            <p class="topbar__menu-card-desc">Discord（主力）＋Telegram（次要）＋LINE@（客服）；免費旁聽唯讀；白銀以上可在群內 @atlas-bot 問 AI，每日 50 次額度，12+ 觸發模板自動通知。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">Telegram VIP 房（黃金/尊榮）</h3>
+            <p class="topbar__menu-card-desc">獨立聊天室、AI 只看你；尊榮可換 persona（語氣、知識深度可調），歷史永久保留。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">社群規範（簡要）</h3>
+            <p class="topbar__menu-card-desc">✅ 討論台股、大盤、法人動向 · ❌ 不報明牌、不保證獲利、不接券商下單 API · 違規三次永久停權。</p>
+          </article>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 加入社群是學會用 AI 的第一步</span>
+          <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar__menu-cta-link">免費註冊加入 →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 問答提示面板 -->
+    <div class="topbar__menu-panel" id="menu-faq" role="region" aria-label="問答提示" hidden>
+      <div class="topbar__menu-inner">
+        <div class="topbar__menu-header">
+          <p class="topbar__menu-eyebrow">問答提示</p>
+          <h2 class="topbar__menu-title">新手最常問的事 — 5 分鐘看懂 atlas</h2>
+          <p class="topbar__menu-subtitle">不必會 AI、不必懂程式，從這裡開始</p>
+        </div>
+        <div class="topbar__menu-grid">
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">atlas 是什麼？</h3>
+            <p class="topbar__menu-card-desc">AI 時代台股投資的基礎建設 — 把通用 AI 變成真正懂台股的助手。你不必會 AI、不必懂程式，就能開始用。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">怎麼開始？</h3>
+            <p class="topbar__menu-card-desc">打開 atlas 觀測站看今日判讀 → 註冊拿 7 天白銀體驗 → 想升級隨時可以、想停止也隨時可以，沒有合約義務。</p>
+          </article>
+          <article class="topbar__menu-card">
+            <div class="topbar__menu-card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+            </div>
+            <h3 class="topbar__menu-card-title">機器人會推薦個股嗎？</h3>
+            <p class="topbar__menu-card-desc">❌ 不報明牌、不做投資建議、不接券商下單 API · ✅ 解讀新聞、教你學會用 AI · 想要明牌就自己架（核心開源）。</p>
+          </article>
+        </div>
+        <div class="topbar__menu-cta">
+          <span class="topbar__menu-cta-text">💛 還有更多問題？</span>
+          <a href="index.html#faq" class="topbar__menu-cta-link">查看完整 FAQ →</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+<div class="topbar__mobile-menu" id="topbar-mobile-menu" hidden aria-label="行動版主導覽">
+    <div class="topbar__mobile-menu-header">
+      <span class="topbar__mobile-menu-title">主導覽</span>
+      <button class="topbar__mobile-close" aria-label="關閉選單">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <nav class="topbar__mobile-nav">
+      <a href="index.html#why-atlas" class="topbar__mobile-link" data-mobile-link>Why Atlas</a>
+      <a href="index.html#pricing-detail" class="topbar__mobile-link" data-mobile-link>會員方案</a>
+      <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar__mobile-link" data-mobile-link>社群學習</a>
+      <a href="index.html#faq" class="topbar__mobile-link" data-mobile-link>問答提示</a>
+      <a href="https://member.goluck.uk/login" target="_blank" rel="noopener" class="topbar__mobile-link topbar__mobile-link--cta">Login</a>
+    </nav>
+  </div>
+
+<main id="top">
+    <!-- ============================================================
+         頁首標題區 — 與入口頁 section 標題同款（eyebrow + serif 標題）
+         間距加大到 pt-32 / sm:pt-40，給 fixed topbar 足夠呼吸空間
+         ============================================================ -->
+    <section class="mx-auto max-w-6xl px-6 pb-12 pt-24 sm:pt-32">
+      <p class="mb-3 text-center font-mono text-xs tracking-[0.28em] text-primary/80 uppercase" data-reveal>Privacy Policy</p>
+      <h1 class="text-center text-3xl font-bold sm:text-4xl" data-reveal>隱私權政策</h1>
+      <p class="mx-auto mt-4 max-w-2xl text-center leading-relaxed text-muted-foreground" data-reveal>
+        ATLAS-GO 尊重你的隱私。這份政策說明入口網站 <span class="text-foreground">atlas.goluck.uk</span> 蒐集哪些資訊、如何使用與保護，以及你依法享有的權利。
+      </p>
+      <p class="mt-3 text-center font-mono text-xs tracking-[0.2em] text-muted-foreground" data-reveal>最後修訂日期：2026-09-04</p>
+    </section>
+
+    <!-- ============================================================
+         政策內容 — 沿用入口頁 panel / num-badge / rule-gold 元件
+         內距比照首頁 article 模式: gap-4 (1rem) + p-7
+         卡片間距加大到 gap-8 (2rem) 提升可讀性
+         ============================================================ -->
+    <section class="mx-auto max-w-6xl px-6 pb-24">
+      <div class="flex flex-col gap-8">
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">①</span>
+            <h2 class="text-lg leading-snug font-bold">政策適用範圍</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">本政策適用於 ATLAS-GO 入口網站（網址：<span class="text-foreground">https://atlas.goluck.uk/</span>，以下稱「本站」）。本站為靜態內容網站，用途是介紹 ATLAS-GO 平台、說明會員方案與提供社群入口。</p>
+          <p class="text-sm leading-relaxed text-muted-foreground">會員服務（AI 台股觀測站 <span class="text-foreground">/client</span> 及其登入、帳號與儀表板功能）由獨立的會員系統提供，其個人資料處理另見該服務內的相關說明。本政策涵蓋你瀏覽本站時的資訊處理。</p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">②</span>
+            <h2 class="text-lg leading-snug font-bold">我們蒐集哪些資料</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground"><span class="font-semibold text-foreground">本站不設會員註冊、不主動蒐集個人資料。</span>瀏覽本站不需要提供姓名、電子郵件、電話或任何可識別身分的資訊。</p>
+          <p class="text-sm leading-relaxed text-muted-foreground">如同絕大多數網站，你的連線過程會產生<span class="font-semibold text-primary">技術性紀錄</span>，包括：IP 位址、連線時間、瀏覽器與作業系統類型（User-Agent）、所請求的頁面。這些紀錄由 CDN 與網站伺服器基於運作所必要而產生。</p>
+          <p class="text-sm leading-relaxed text-muted-foreground"><span class="font-semibold text-foreground">本站不使用廣告追蹤、不嵌入第三方廣告、不進行跨站行為追蹤。</span></p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">③</span>
+            <h2 class="text-lg leading-snug font-bold">資料用途與保存期間</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">前述技術性紀錄僅用於：</p>
+          <ul class="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+            <li>維護網站正常運作與資訊安全（例如：阻擋異常流量與攻擊）</li>
+            <li>匿名化的流量統計，了解哪些內容對訪客有幫助</li>
+            <li>依法令或司法警察機關合法程序之要求而配合提供</li>
+          </ul>
+          <p class="text-sm leading-relaxed text-muted-foreground">技術性紀錄原則上保留不超過 <span class="font-semibold text-foreground">90 天</span>，屆期自動刪除或去識別化。逾法令要求必要保存期間者，依該法令規定辦理。</p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">④</span>
+            <h2 class="text-lg leading-snug font-bold">Cookies 與瀏覽器儲存</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">本站不在你的瀏覽器寫入追蹤用 Cookie。為了讓瀏覽體驗順暢，瀏覽器本身可能快取本站的圖片與樣式檔（這是標準網頁運作，僅存在於你的裝置上，可用瀏覽器設定清除）。</p>
+          <p class="text-sm leading-relaxed text-muted-foreground">若你前往會員服務登入，該服務會使用 token 機制維持登入狀態，相關說明見會員服務本身，不在本政策範圍。</p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">⑤</span>
+            <h2 class="text-lg leading-snug font-bold">第三方服務</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">本站使用了以下第三方服務，點擊社群連結或載入頁面時，這些服務可能依其自身政策處理相關資料：</p>
+          <ul class="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+            <li><span class="font-semibold text-primary">Cloudflare</span>：提供 CDN、DNS 與資安防護。你的連線會經過 Cloudflare 網路，其紀錄方式依 <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer" class="text-primary hover:underline">Cloudflare 隱私權政策</a>。</li>
+            <li><span class="font-semibold text-primary">Google Fonts</span>：載入頁面字型時，你的瀏覽器會向 Google 伺服器發出請求，相關處理依 Google 隱私權政策。</li>
+            <li><span class="font-semibold text-primary">Discord / Telegram / LINE</span>：社群連結僅為外部跳轉。你加入社群後的發言與帳號資料，由各平台及其隱私政策規範，本站無法存取。</li>
+            <li><span class="font-semibold text-primary">GitHub</span>：開源專案頁面跳轉，相關處理依 GitHub 隱私權政策。</li>
+          </ul>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">⑥</span>
+            <h2 class="text-lg leading-snug font-bold">資料保護措施</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">本站全站透過 HTTPS 加密傳輸，並由 Cloudflare 提供連線安全防護。我們遵循個人資料保護法之「最小必要」原則：能不蒐集就不蒐集，能不留存就不留存。</p>
+          <p class="text-sm leading-relaxed text-muted-foreground">本站不會將任何資料出售、出租或交換給第三方用於行銷目的。</p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">⑦</span>
+            <h2 class="text-lg leading-snug font-bold">你的權利</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">依《個人資料保護法》，你就你的個人資料享有查詢、閱覽、複製、補充、更正與刪除等權利。由於本站原則上不建立可識別身分的個人檔案，多數情況下我們沒有你的個人資料可提供。</p>
+          <p class="text-sm leading-relaxed text-muted-foreground">若你認為我們持有與你相關的資料（例如：你曾透過社群與我們聯繫），可透過下方管道提出請求，我們將於合理期間內處理並回覆。</p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">⑧</span>
+            <h2 class="text-lg leading-snug font-bold">兒童與青少年隱私</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">ATLAS-GO 是投資研究與紀律輔助工具，內容設定為具備投資決策能力的成年人。我們不刻意蒐集未滿 18 歲者之資料。若你未滿 18 歲，請在法定代理人同意與陪同下使用本服務。</p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">⑨</span>
+            <h2 class="text-lg leading-snug font-bold">政策更新</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">本政策如有修訂，將公布於本頁並更新頂部的「最後修訂日期」。重大變更（例如：新增資料蒐集項目）我們會在首頁以顯著方式公告。建議你定期回訪本頁確認最新版本。</p>
+        </article>
+
+        <article class="panel flex flex-col gap-4 p-7 sm:p-8" data-reveal>
+          <div class="flex items-center gap-3">
+            <span class="num-badge">⑩</span>
+            <h2 class="text-lg leading-snug font-bold">聯絡我們</h2>
+          </div>
+          <div class="rule-gold"></div>
+          <p class="text-sm leading-relaxed text-muted-foreground">關於本政策或隱私相關之疑問與請求，可透過以下管道聯繫：</p>
+          <p class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <a href="https://atlas.goluck.uk/#community" class="text-primary hover:underline">官方社群（Discord / Telegram）</a>
+            <a href="https://github.com/kaecer68/atlas-go" target="_blank" rel="noreferrer" class="text-primary hover:underline">GitHub Issues</a>
+          </p>
+        </article>
+
+        <!-- 免責提醒 — 與入口頁 footer 同款金色分隔線 -->
+        <div class="rule-gold mt-2"></div>
+        <p class="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+          ATLAS-GO 是觀測 + 模擬 + 紀律輔助系統，不是下單系統；所有內容不構成投資建議，投資決策責任自負。
+        </p>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================
+       Footer — 與入口頁同款（含頁尾選單）
+       ============================================================ -->
+  <footer class="border-t border-border/60 bg-card/40">
+    <div class="mx-auto max-w-4xl px-6 py-12 text-sm leading-relaxed text-muted-foreground">
+      <p class="font-bold text-foreground">⚠ ATLAS-GO 是觀測 + 模擬 + 紀律輔助系統，不是下單系統。</p>
+      <p class="mt-2">進出場決定權永遠在你手上。所有預測為機率性陳述（附歷史命中率），<strong class="text-foreground">不保證獲利、不構成投資建議</strong>。投資有風險，決策責任自負。</p>
+      <div class="rule-gold my-6"></div>
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <span>atlas-go · AGPL-3.0</span>
+        <a href="https://github.com/kaecer68/atlas-go" target="_blank" rel="noreferrer" class="text-primary hover:underline">GitHub</a>
+        <a href="https://atlas.goluck.uk/client/home" class="text-primary hover:underline">AI 台股觀測站</a>
+        <a href="privacy.html" class="text-primary hover:underline" aria-current="page">隱私權政策</a>
+      </p>
+    </div>
+  </footer>
+  <script src="assets/js/main.js" defer></script>
+<script>
+  // 2026-09-08 靜默 SSO:會員已在 member.goluck.uk 登入 → Login 換成「會員中心」。
+  // credentials:'include' 帶 member 的 refresh cookie(host-only,atlas→member
+  // 為 same-site 一定送出);CORS 白名單由 go-member ALLOWED_ORIGINS 控制。
+  (function () {
+    fetch("https://member.goluck.uk/api/v1/auth/session", { credentials: "include" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.loggedIn) return;
+        document.querySelectorAll(".topbar-login, .topbar__mobile-link--cta").forEach(function (a) {
+          a.setAttribute("href", "https://member.goluck.uk/dashboard");
+          a.removeAttribute("target");
+          a.removeAttribute("rel");
+          var span = a.querySelector("span");
+          if (span) { span.textContent = "會員中心"; } else { a.textContent = "會員中心"; }
+        });
+      })
+      .catch(function () {});
+  })();
+</script>
+
+</body>
+</html>
